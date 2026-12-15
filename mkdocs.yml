@@ -1,0 +1,23 @@
+site_name: Decant
+site_description: Install and operate the Decant package gateway
+repo_url: https://github.com/OttawaCloudConsulting/decant-docs
+edit_uri: edit/main/docs/
+theme:
+  name: mkdocs
+  color_mode: auto
+plugins:
+  - search
+validation:
+  anchors: warn
+nav:
+  - Start here: index.md
+  - Installation:
+      - macOS desktop: desktop.md
+      - Linux container: container.md
+  - How Decant works: architecture.md
+  - Operations:
+      - Container images and Helm: registry.md
+      - Client cutover: cutover.md
+      - Alerts: alerts.md
+      - Audit history: audit-history.md
+      - Backup and restore: recovery.md
