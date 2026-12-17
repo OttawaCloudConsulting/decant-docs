@@ -11,9 +11,85 @@ scripts/desktop/build-macos.sh
 open dist/Decant.app
 ```
 
-The build script creates a universal app for Apple silicon and Intel, signs it locally, and writes `dist/Decant-macOS.zip`. This is an ad hoc test build without Apple notarization. You can move the locally built app into Applications. The build packages the checked-in web console, so if you edit files in `web/`, run `npm ci --ignore-scripts` and `npm run build` in `web/` before rebuilding the app.
+You can pass an optional version number to stamp into the build:
+
+```sh
+scripts/desktop/build-macos.sh v0.15.0
+```
+
+The script accepts `vMAJOR.MINOR.PATCH` and an optional prerelease label such as `v0.15.0-rc.1`. Build metadata (such as `+1`) and any other format are rejected, and passing more than one argument prints a usage line and exits with status `2`.
+
+- **With a version:** the script stamps the version into the binary and into `Info.plist` (`Info.plist` receives only the numbers before any prerelease label). **Settings → Updates** shows it as the current version.
+- **Without a version:** the script creates a development build. **Settings → Updates** shows the current version as `Development build`, and every release counts as newer, so **Updates** offers the latest release.
+
+The build script creates a universal app for Apple silicon and Intel, signs it ad hoc (signed locally on the build machine with no Apple developer identity, and not notarized—checked and approved by Apple), and writes five files into `dist/`, replacing any previous `Decant.app` and `Decant-macOS.*` files there:
+
+- `dist/Decant.app` — the macOS application bundle.
+- `dist/Decant-macOS.dmg` — the installer disk image, containing `Decant.app` and an `Applications` shortcut to drag it onto. The script mounts the finished image read-only, verifies the app's signature and the `Applications` shortcut on it, then unmounts it.
+- `dist/Decant-macOS.zip` — the archive downloaded by the in-app updater.
+- `dist/Decant-macOS.dmg.sha256` and `dist/Decant-macOS.zip.sha256` — checksum files, each containing one line in `shasum` format: the Secure Hash Algorithm 256 (SHA-256) digest, two spaces, then the file name.
+
+The build packages the checked-in web console, so if you edit files in `web/`, run `npm ci --ignore-scripts` and `npm run build` in `web/` before rebuilding the app.
 
 Decant requires native execution, and the build script verifies both architectures with `lipo`. Open the app normally for runtime testing, and test the Intel build on an Intel Mac. Launching the executable with `arch -x86_64` on Apple silicon bypasses the app's launch settings and can trigger the [macOS 28 Rosetta warning](https://support.apple.com/en-us/102527).
+
+To publish a release, attach `Decant-macOS.dmg`, `Decant-macOS.zip`, `Decant-macOS.dmg.sha256`, and `Decant-macOS.zip.sha256` to the GitHub release. Nothing in the repository uploads them automatically. The in-app updater needs at least `Decant-macOS.zip` and `Decant-macOS.zip.sha256` on the release.
+
+## Install and update
+
+Open `Decant-macOS.dmg` and drag Decant onto the Applications shortcut. As long as your user account can write to the folder holding `Decant.app`, later updates need no administrator password. If you built Decant yourself, you can install it from `dist/Decant-macOS.dmg` or move `dist/Decant.app` directly into Applications.
+
+### Check for updates
+
+In Decant Desktop, open **Settings** to see the **Updates** panel above **Local cache** (this panel appears in the desktop app only). Opening **Settings** asks the GitHub Application Programming Interface (API) for the latest release of the `OttawaCloudConsulting/decant` repository. Decant reuses a successful answer that is less than an hour old; choose **Check again** to ask GitHub again right away. A failed check never starts or resets that one-hour window. If there is no successful answer from the last hour, opening **Settings** asks GitHub again; if one still exists, opening **Settings** keeps the existing status without asking GitHub until the hour is up, while **Check again** always asks right away. Decant never downloads or installs an update until you press the button.
+
+Only normal releases are offered: drafts, prereleases, and tags not shaped like `vMAJOR.MINOR.PATCH` are ignored. A release missing either `Decant-macOS.zip` or `Decant-macOS.zip.sha256` reports `release vX has no macOS download`. The check reads releases without signing in, so if the repository's releases are not public, the check fails (returning Hypertext Transfer Protocol (HTTP) 404 today).
+
+The panel shows **Current version**, **Latest version**, a status line, and one button that depends on the state:
+
+| State | Status message | Button |
+|---|---|---|
+| Checking | `Checking for updates…` | None |
+| Up to date | `Decant is up to date.` | **Check again** |
+| Update found | `Version X is available.` | **Download** (plus a **Release notes** link to the release page in your browser) |
+| Downloading | `Downloading N MB of M MB (P%)…` with a progress bar | **Downloading…** (disabled) |
+| Downloaded | `Version X is downloaded and ready to install. Decant closes and reopens to finish.` | **Install** (plus the **Release notes** link) |
+| Installing | `Installing. Decant closes and reopens in a moment…` | **Installing…** (disabled) |
+| Check failed (no known version) | `Could not check for the latest version.` with an error line (for example, `Could not check for updates: api.github.com answered HTTP 404`) and **Latest version** shown as `Unknown` | **Check again** |
+| Check failed (version already known) | Keeps the previously known **Latest version** and adds the error line; an available or downloaded update keeps its status message, while an up-to-date panel changes to `Could not check for the latest version.` | **Download** or **Install** (with the **Release notes** link) if an update was already found or downloaded, or **Check again** if Decant was up to date |
+
+### Download and install
+
+Choose **Download** to fetch the update in the background into `~/Library/Caches/Decant/update` while **Settings** shows progress. Decant refuses the file unless its SHA-256 digest matches the release's `Decant-macOS.zip.sha256` file—and GitHub's own digest for the file when GitHub reports one. It contacts only GitHub hosts (aside from the `DECANT_UPDATE_FEED` environment variable used for testing). A failed or mismatched download is deleted, **Updates** shows `Could not download the update: ...`, and the button returns to **Download**. A finished download stays on disk if you quit and reopen Decant. After reopening, **Settings** still checks GitHub first: if the check succeeds, the latest release matches the saved version, and the saved file still matches its saved checksum—and GitHub's own digest for the release file when GitHub reports one—**Updates** offers **Install** without downloading again. If that check fails (for example, while you are offline), Decant keeps the saved download on disk, but **Updates** cannot offer **Install** until a check succeeds.
+
+When you choose **Install**, Decant checks the downloaded file again against its saved checksum—and against GitHub's own digest for the release file whenever GitHub reports one, because the saved checksum file sits in a folder other programs can write to. It then unpacks the archive and verifies three things before touching the running app:
+
+- The new app has Decant's bundle identifier (the app's unique name, `com.ottawacloudconsulting.decant`).
+- Its version matches the expected release.
+- Its signature is valid.
+
+If **Install** is refused because the downloaded file is missing or damaged (it no longer matches its saved checksum, or GitHub's digest for the release file), Decant stays open, deletes the download, returns the panel straight to **Download**, and displays `the downloaded update is missing or damaged. Download it again` in the error line; choosing **Download** then works again. For any other refusal—for instance, because unpacking fails, the new app fails its checks, the helper cannot start, Decant cannot locate its own app bundle, the app belongs to another user, or the app's folder is not writable—Decant stays open, keeps the downloaded file, and displays the reason by itself in the error line (such as `could not unpack it: ...` or `the new app failed its checks: ...`). Normally **Install** stays so you can retry. After a refusal, though, **Settings** asks Decant for its status again; if Decant's last answer from GitHub is more than an hour old, that fresh check can notice a missing or damaged download or a newer release and show **Download** instead, while keeping the refusal reason on screen.
+
+Once those checks pass, Decant starts a small helper script (`install.sh`) that outlives the app and asks the window to close. The helper waits for Decant to exit, copies the new app next to the existing one, swaps them in place with renames, deletes the old copy along with the download and unpacked copy, writes a line to `~/Library/Caches/Decant/update.log`, and opens the app again. If copying or swapping fails, the helper leaves the old app in place, records the failure in `update.log`, and reopens the old app. If Decant is still running after about 60 seconds, the helper leaves the installed app alone, writes `Decant (process <number>) did not quit, so the update was not applied.` to `~/Library/Caches/Decant/update.log`, and stops without reopening the app. Separately, if Decant is still open 90 seconds after the helper starts, Decant resets its own **Updates** status to the downloaded state and records `Decant did not close, so the update was not applied.` for **Settings**. Because **Settings** only refreshes automatically during a download, the panel keeps showing **Installing…** until you leave **Settings** and open it again. If Decant's last answer from GitHub is less than an hour old, reopening **Settings** returns the panel to **Install** with that message. If Decant checks GitHub again, a successful check clears the message and shows **Install** if the download is still valid or **Download** if not, and a failed check replaces the message with the failed-check error.
+
+After a successful install, `~/Library/Caches/Decant/update` is removed completely and only the small `~/Library/Caches/Decant/update.log` file remains. When Decant starts, it keeps any `Decant-macOS.zip` and `Decant-macOS.zip.sha256` files for versions newer than the running one without checking them, and deletes everything else in `~/Library/Caches/Decant/update`; Decant verifies the zip against its checksum file—and GitHub's digest for the release file when reported—again before offering **Install** or installing. When a check finds Decant up to date, it deletes anything remaining there.
+
+Decant reopens with its default launch arguments, as if you opened it normally. Your saved rules, settings, audit history, and cache in `~/Library/Application Support/Decant/` are untouched. If you start Decant with `-port`, that flag is not kept and Decant listens on port `4874` again after an update—quit and relaunch it with `--args -port` if you need another port.
+
+### When Download is unavailable
+
+If Decant cannot replace the running app, **Download** is disabled and a warning explains why:
+
+- **Not an installed app:** `This copy of Decant is not an installed app, so it cannot update itself. Install Decant.app to update.` (The running process is not inside a `Decant.app` bundle.)
+- **Temporary location:** `macOS is running Decant from a temporary location. Move Decant to Applications and reopen it to update.`
+- **Owned by another user:** `Decant.app belongs to another user, so Decant cannot replace it. Install Decant from the disk image to update.` This happens when `Decant.app` is not owned by your user account—for example, when another tool installed it as `root`.
+- **Unwritable folder:** `Decant cannot write to <folder>. Move Decant to Applications to update.` This happens when your user account cannot write to the folder holding `Decant.app`, including running Decant straight from the mounted disk image.
+
+To update itself, `Decant.app` must belong to your user account and be installed in a folder your user account can write to.
+
+### Trust and signing limits
+
+Decant trusts an update because it came over Hypertext Transfer Protocol Secure (HTTPS) from GitHub and matches the release's SHA-256 checksum. Its ad hoc signature confirms that the app is intact, not who built it, and the updated app is still not notarized.
 
 ## Try a pull
 
@@ -213,5 +289,5 @@ Any local process or user on this Mac can pull packages and images through the l
 ### Storage and data sources
 
 - Decant stores policy, audit history, advisory data, and cached packages in `~/Library/Application Support/Decant/`. This directory is separate from any server installation. The console uses no account, password, bootstrap token, or configuration file.
-- Decant contacts the five public upstream registries for requested packages, syncs OSV advisory data, and fetches the CISA watchlist. First launch can take time while advisory data loads; refresh **Home** to check coverage. The default policy allows pulls when advisory data is unavailable and records the gap—change this under **Settings**.
+- Decant contacts the five public upstream registries for requested packages, syncs OSV advisory data, and fetches the CISA watchlist. Opening **Settings** also contacts GitHub to look for a new release, and downloading an update contacts GitHub's download hosts. First launch can take time while advisory data loads; refresh **Home** to check coverage. The default policy allows pulls when advisory data is unavailable and records the gap—change this under **Settings**.
 - Decant Desktop supports the five public sources listed above. Helm, private upstreams, user administration, token issuance, approval queues, and audit snapshot downloads remain server features.
