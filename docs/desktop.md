@@ -266,9 +266,23 @@ The vulnerability skill is restricted from weakening Decant's controls or alteri
 
 ## Purge cache
 
-To clear cached downloads, choose **Settings → Local cache → Purge cache**, then **Confirm purge**. Decant deletes its cached Docker layers, image manifests, packages, and registry metadata, and reports the size of the files removed. If a download or image scan is in progress, retry after it finishes; new requests wait during cleanup.
+In Decant Desktop, **Settings → Local cache** shows how much disk space Decant's cache uses and lets you clear cached downloads. This panel appears in the desktop app only, with **Size on disk** above **Purge cache**.
 
-Future pulls download files again as needed. Your rules, settings, audit history, advisory database, and published scan findings stay intact. Docker's own image store and package managers' own caches are separate and are not touched.
+### Check cache size
+
+**Size on disk** totals the logical file sizes of completed files in Decant's cache, which holds cached Docker layers, image manifests, packages, and registry metadata. It leaves out downloads still in progress, Decant's catalog marker (the internal file that binds the cache directory to this installation), symbolic links, hard links, and files on other filesystems. Storage outside the cache is excluded too, including the Desktop database (your rules, settings, audit history, advisory data, and published scan findings), the Trivy cache, Docker's own image store, and package managers' own caches.
+
+The size is shown in decimal megabytes (MB) below 1 gigabyte (GB) and in GB starting at 1,000,000,000 bytes, rounding down to one decimal place for MB and two decimal places for GB (for example, `999.9 MB` and `1.00 GB`). An empty cache displays `0 MB`, and sizes from 1 through 99,999 bytes display `Less than 0.1 MB`.
+
+Decant reads this figure when you open **Settings**, when you choose **Reload**, and after every purge. Reading the size does not block pulls, so changes from pulls or a purge happening at the same time may not appear until the next read. While Decant calculates the total, **Size on disk** displays `Calculating…`. If the read fails, it displays `Unavailable. Reload to try again.`, and the rest of **Settings** stays usable.
+
+### Clear the cache
+
+To delete Decant's cached Docker layers, image manifests, packages, and registry metadata, go to **Settings → Local cache**, choose **Purge cache**, and then choose **Confirm purge**. Once cleanup completes, Decant displays a separate status message reporting how much data it removed (or noting that the cache is empty), along with the number of any entries it skipped because they could not be safely removed. **Size on disk** then refreshes automatically, reflecting whatever counted files remain if entries were skipped.
+
+If a download, image scan, or another purge is already running, wait until it finishes and try again. While cleanup is underway, new incoming requests wait until Decant finishes clearing the cache.
+
+The next time you pull an image or package, Decant downloads it again as needed. Your rules, settings, audit history, advisory data, and published scan findings remain intact in the Desktop database, and the Trivy cache, Docker's own image store, and package managers' own caches stay separate and untouched.
 
 ## Local access and storage
 
