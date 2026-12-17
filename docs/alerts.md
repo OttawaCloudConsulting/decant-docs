@@ -29,7 +29,7 @@ Monitor collection failures separately. A missed sample extends the window. If a
 | Alert | Trigger | First check |
 | --- | --- | --- |
 | `stale_npm`, `stale_pypi`, `stale_maven`, `stale_nuget` | A configured OSV source is unavailable or stale. | Check the source's `last_success_unix`, `failed_attempts`, and `data_age_seconds`. A successful sync can still serve an old mirror. |
-| `stale_trivy` | The database is missing, has reached `NextUpdate`, or exceeds the stricter OCI or Helm age limit. | Check `findings.scan.db_next_update_unix` and `max_data_age_seconds`. [Refresh the database](registry.md#configure-the-gateway) and verify the revision. |
+| `stale_trivy` | The database is missing, has reached `NextUpdate`, or exceeds the stricter OCI or Helm age limit. | Check `findings.scan.db_next_update_unix` and `max_data_age_seconds`. [Refresh the database](registry.md#provision-trivy-for-image-scanning) and verify the revision. |
 | `stalled_queue` | Work is pending and the oldest job has waited at least 300 seconds. | Check `findings.scan.failed_attempts`, worker logs, and the database. Verify that `pending_jobs` and `oldest_wait_seconds` return to zero. |
 | `fail_open` | At least one artifact passed through with pending, stale, unavailable, or unparseable data in either mode. | Check the fail-open dashboard and the recorded reason. Check scan progress for pending images. |
 | `block_spike` | At least five enforced policy refusals. | Check the blocks dashboard for a new rule, advisory, or fail-closed decision. |
@@ -48,7 +48,7 @@ Each audited request counts once, including HEAD requests, manifests, and admitt
 
 ## Rehearse locally
 
-With Go, Python 3, curl, jq, SQLite, OpenSSL, and [Trivy with a current database](registry.md#configure-the-gateway), run the disposable fixture.
+With Go, Python 3, curl, jq, SQLite, OpenSSL, and [Trivy with a current database](registry.md#provision-trivy-for-image-scanning), run the disposable fixture.
 
 ```bash
 TRIVY_CACHE_DIR=/path/to/trivy-cache scripts/slice-e2e/alerts.sh

@@ -17,7 +17,7 @@ Run [cutover.sh](https://github.com/OttawaCloudConsulting/decant/blob/main/scrip
 | `scripts/slice-e2e/cutover.sh docker` | Linux amd64 scratch image by tag, checked by digest | Disposable local Docker Engine on amd64, Trivy |
 | `scripts/slice-e2e/cutover.sh helm` | OCI chart without image references | Helm with OCI support, Trivy |
 
-For the registry rows, set `TRIVY_CACHE_DIR` to a [current Trivy cache](registry.md#configure-the-gateway). Allow space in `/tmp` for a private copy of its `db` directory. Docker must be able to pull from loopback. Use an empty test daemon. The script refuses existing trial tags, removes its own tags after pulls, and checks that the layer crossed the network. It never prunes the daemon.
+For the registry rows, set `TRIVY_CACHE_DIR` to a [current Trivy cache](registry.md#provision-trivy-for-image-scanning). Allow space in `/tmp` for a private copy of its `db` directory. Docker must be able to pull from loopback. Use an empty test daemon. The script refuses existing trial tags, removes its own tags after pulls, and checks that the layer crossed the network. It never prunes the daemon.
 
 The [local fixture](https://github.com/OttawaCloudConsulting/decant/blob/main/scripts/slice-e2e/cutover-fixture.py) serves two releases over HTTPS. The previous route goes straight to this origin. The new route goes through a TLS proxy to a fresh Decant instance. The script signs in a local operator and grants a service token only for `pilot`. It checks the source on a sign-in with a forged forwarding header and on pulls through the trusted proxy. It also tests an occupied configuration directory and interrupts a trial with SIGTERM.
 
