@@ -1,0 +1,170 @@
+# Harden a Decant deployment
+
+A Decant server runs as a single process with two network listeners: the **gateway listener** (`listen.gateway`), where package managers and container clients pull artifacts, and the **management listener** (`listen.api`), which serves the web console and management Application Programming Interface (API). Decant also expects a TLS reverse proxy in front of both listeners.
+
+This guide covers the container pinning, proxy limits, account and identity settings, storage choices, policy settings, and exception-review checks needed to run Decant safely in production.
+
+## Pin the container image
+
+The public Linux container image is published at `ghcr.io/ottawacloudconsulting/decant-server`. It is built without a signature, BuildKit provenance attestation, or embedded Software Bill of Materials (SBOM), and container tags are mutable.
+
+Deploy by immutable Secure Hash Algorithm 256-bit (SHA-256) digest (`ghcr.io/ottawacloudconsulting/decant-server@sha256:...`) rather than by tag. Copy the full digest reference from the release workflow's job summary in GitHub Actions, or resolve a version tag to its digest yourself and pin that digest in your deployment configuration. See the [container deployment guide](container.md#run-the-decant-image) for container runtime flags and storage mounts.
+
+## Configure the reverse proxy
+
+Decant serves plain Hypertext Transfer Protocol (HTTP) behind your TLS reverse proxy. Its HTTP servers set a 10-second header-read timeout and a 120-second idle keep-alive timeout, with no global read or write timeout so large package downloads can stream without being cut off and emergency sign-in backoff can complete. Because of this design, several transport and abuse controls belong at the proxy.
+
+Configure `trusted_proxies` to list only your actual reverse proxies, and strip untrusted forwarding headers at the edge. See [checking the pilot host](cutover.md#check-the-pilot-host-and-identity-provider) for forwarding-header verification.
+
+### Terminate TLS and enable HTTP Strict Transport Security
+
+Terminate TLS at the reverse proxy for both listeners and send a `Strict-Transport-Security` header for HTTP Strict Transport Security (HSTS) on all Hypertext Transfer Protocol Secure (HTTPS) responses. Decant does not send HSTS headers itself because it serves plain HTTP behind the proxy.
+
+### Isolate and rate-limit the management listener
+
+Restrict network access to the management listener (`listen.api`) so only administrators, authorized console users, and approved automation can reach it. Keep it separate from the package gateway rather than exposing both on the same public ingress.
+
+Apply three sets of limits to the management listener at the reverse proxy:
+
+- **General rate and connection limits on `/api/`.** Decant bounds request body size and read time on the management API (64 KiB and 30 seconds for JavaScript Object Notation (JSON) bodies; 8 MiB and 5 minutes for `POST /api/v1/check`), but it does not apply a general request rate limiter or connection cap to `/api/`.
+- **Rate limits on `POST /api/v1/sign-in`.** Regular local accounts lock after repeated wrong passwords, while a **break-glass Admin** (an emergency local administrator account) never locks out; instead, consecutive failures trigger an exponential wait starting at 1 second and doubling up to 1 minute per failure. Decant caps waiting attempts at 1 per source address and break-glass account so a single caller cannot lock an administrator out, returning HTTP `429` for extras. However, an attacker who can reach `POST /api/v1/sign-in` from many distinct source addresses can keep extending the wait and delay a legitimate break-glass sign-in. Restricting who can reach `listen.api` and rate-limiting `POST /api/v1/sign-in` at the proxy reduces that risk. Keep the proxy's upstream read timeout on `POST /api/v1/sign-in` above 65 seconds so a legitimate break-glass sign-in waiting in backoff is not disconnected before Decant answers.
+- **Rate limits on `PUT /api/v1/users/{name}/password`** (where `{name}` is any username). Password changes share the same password-hashing worker pool as sign-in, are not covered by Decant's per-source concurrent sign-in cap, and accept setting a password to its current value. Without a proxy rate limit, a signed-in user can loop password changes and slow sign-ins for everyone else.
+
+### Limit connections and registry auth routes on the gateway
+
+Apply two controls to the gateway listener (`listen.gateway`) at the reverse proxy:
+
+- **Per-client connection limits and slow-client timeouts.** Decant drops stalled gateway readers that fail to accept 1 MiB every 30 seconds (about 35 kilobytes per second), but rendered metadata documents can be up to 128 MiB in memory. Many concurrent clients reading just above that threshold on large metadata documents can hold large buffers in memory. Cap concurrent connections per client and enforce slow-client timeouts at the proxy.
+- **Rate limits on `/v2/` and `/v2/token`.** When serving Open Container Initiative (OCI) container images or Helm charts, Decant's built-in gateway rate limiter (`rate_limits`) runs on manifest and blob requests, not on `/v2/` or `/v2/token`, and unauthenticated callers can reach both endpoints. `/v2/` immediately returns an HTTP `401` challenge when a request carries no bearer token (with no database lookup and no token sealing); when a bearer token is presented, Decant verifies the token and underlying credential and returns `{}`. `/v2/token` performs indexed credential lookups without password hashing and seals a 5-minute registry bearer token only when an exchange succeeds (such as with valid pull credentials or a scoped request to a repository that allows anonymous pulls); unauthenticated requests without a valid scope or credentials fail without sealing a token, and unscoped anonymous requests do no database lookup. Even though per-request cost is low, cover both `/v2/` and `/v2/token` with proxy rate limits.
+
+## Secure accounts, identity providers, and recovery
+
+### Mark a break-glass Admin right after bootstrap
+
+A **break-glass Admin** is a local administrator account that is exempt from account lockouts and remains allowed to sign in with a password even if you restrict local password sign-in to emergency access (`break_glass_only`).
+
+The first administrator created during [initial local setup](container.md#set-up-local-access) is **not** marked as break-glass. Non-break-glass local accounts lock for 15 minutes after 5 failed password attempts within 15 minutes. Until at least one local Admin is marked break-glass, anyone who knows that Admin's username and can reach sign-in can keep the only administrator locked out.
+
+Immediately after bootstrap:
+
+1. Sign in as the new local Admin and open **Local users** in the web console.
+2. Choose **Edit** on a local Admin account (either the initial Admin or a dedicated local emergency Admin), check **Break-glass Admin**, and save (or send `PATCH /api/v1/users/{name}` with `{"break_glass": true}`).
+3. Store the break-glass credentials in your secret store and monitor the `break_glass` alert in [alerts](alerts.md#respond-to-a-notification) so every use of that account is reviewed.
+
+Once an enabled local Admin with a password is marked break-glass, Decant refuses any change that would remove or disable the last one. If you use an external identity provider for daily sign-in, you can then switch local sign-in to emergency access only via `PUT /api/v1/local-sign-in` with `{"mode": "break_glass_only"}`.
+
+### Recover administrator access from the host
+
+If every administrator loses access to Decant, an operator with access to the host and SQLite database can reopen initial bootstrap to create a new local Admin:
+
+1. Stop the Decant server cleanly.
+2. Run `reopen-bootstrap` against the deployment's configuration file (from the host binary or by overriding the container command while keeping the configuration and `/var/lib/decant` storage mounted):
+
+   ```sh
+   decant reopen-bootstrap -config /etc/decant/config.json
+   ```
+
+   This removes the completed-bootstrap record, resets local sign-in mode to `all`, and writes `bootstrap_reopened` (plus `local_sign_in_changed` if the mode changed) to the audit log.
+3. Start `decant serve -config /etc/decant/config.json` with `DECANT_BOOTSTRAP_TOKEN` set to a new secret of at least 32 characters.
+4. Open the console over HTTPS and complete **Create the first Admin** (or call `POST /api/v1/bootstrap`).
+5. Mark a local Admin as **Break-glass Admin**, remove `DECANT_BOOTSTRAP_TOKEN` from the deployment environment, and restore `break_glass_only` if your deployment uses it.
+
+### Revoke access by disabling or deleting the account
+
+Removing roles from a user or resetting their password does **not** end all of their credentials:
+
+- **Pull tokens** (personal tokens used by package managers and container clients on the gateway) are not checked against a user's roles. Removing all roles from a person leaves their existing pull tokens working until they expire—up to 365 days (default 90 days)—or, for accounts linked to an identity provider, until `max_sign_in_age` (default 30 days) elapses.
+- **API tokens** (personal tokens used on the management API) evaluate the user's current roles on each call, so removing roles removes role-based permissions, but the token itself remains valid for basic signed-in routes until revoked or expired.
+- **Changing or resetting a password** deletes the user's active web sessions, but it does **not** revoke their pull tokens or API tokens.
+- There is no administrator view listing another person's personal tokens (although an Admin can revoke a specific token by its ID via `DELETE /api/v1/tokens/{id}`).
+
+To cut off a user's access immediately, **disable** or **delete** the account under **Local users** (see [local access](container.md#set-up-local-access)) or send `PATCH /api/v1/users/{name}` with `{"disabled": true}`. Disabling ends all active sessions and immediately blocks every pull token and API token until the account is enabled again. Deleting a local account removes all sessions and tokens and permanently reserves the username. If a user's password or workstation may be compromised, have them revoke their personal tokens in the console or disable their account.
+
+### Choose an immutable OpenID Connect username claim
+
+For each provider under `oidc_providers`, Decant defaults `username_claim` to `preferred_username`. The first time someone signs in through an OpenID Connect (OIDC) provider, Decant creates their permanent account name as `<id>:<username_claim>` and links it to the provider's `(issuer, subject)` pair. Existing accounts cannot be taken over because a duplicate name is refused.
+
+However, the user list (`GET /api/v1/users`) does not show each account's OIDC issuer or subject. If your identity provider lets users edit `preferred_username` (or whatever claim `username_claim` names), a user could set their claim to a colleague's name and sign in first, claiming `<id>:<colleague>`. An administrator viewing only the name in Decant could then grant that account roles intended for the colleague.
+
+Set `oidc_providers[].username_claim` to a claim that end users cannot edit at your identity provider (such as an administrator-managed username or immutable identifier). Prefer assigning roles through provider claims (`roles_claim` and `role_map`) rather than manual per-username role grants.
+
+## Harden upstreams, storage, and registries
+
+### Use HTTPS for all upstreams and advisory feeds
+
+Use HTTPS for every package upstream (`repositories[].upstream`), every `repositories[].artifact_origins` target, and the Open Source Vulnerabilities (OSV) advisory feed (`osv.base_url`, which defaults to `https://osv-vulnerabilities.storage.googleapis.com`), just as the [registry guide](registry.md#configure-the-gateway) requires for OCI and Helm registries.
+
+Over plain HTTP, anyone on the network path can replace a package along with the metadata checksums that verify it, or strip advisories from the OSV feed. Decant still allows plain HTTP for loopback testing and air-gapped mirrors, and logs a startup warning (printing scheme and host only, never credentials) for every non-loopback `http://` Uniform Resource Locator (URL) in `osv.base_url`, `repositories[].upstream`, and `repositories[].artifact_origins`. Check startup logs after configuration changes and avoid plain HTTP across any network you do not fully control.
+
+### Isolate and monitor the blob cache volume
+
+Decant limits each individual cached artifact or image blob to 4 GiB (and Helm chart archives to 16 MiB), but it has **no total disk budget and no automatic cache eviction**.
+
+In addition, when an authorized consumer requests a container image manifest, Decant queues the image for background scanning *before* evaluating policy. The scan worker downloads the image configuration and layers into `blob_dir` to scan them offline, even if policy will refuse the manifest. No image bytes are ever served to the client before the decision, so enforcement holds, but a permitted consumer can still cause Decant to download and store images that policy refuses.
+
+Give `blob_dir` its own dedicated, monitored filesystem or volume—separate from the root filesystem and from the SQLite database (`database`)—and alert on free space before the volume fills. Keeping the cache separate ensures disk exhaustion in `blob_dir` cannot stop SQLite writes, which would halt policy decisions and audit recording. Coordinate storage layout with the [backup and restore procedure](recovery.md#back-up-the-stopped-host).
+
+### Prefer OCI mode over index mode for Helm
+
+Decant supports Helm charts over OCI registries (`helm_mode: "oci"`, the default; see [pull container images and Helm charts](registry.md)) as well as traditional `index.yaml` HTTP chart repositories (`helm_mode: "index"`).
+
+In `index` mode, Decant accepts `index.yaml` files up to 32 MiB and re-parses the entire YAML Ain't Markup Language (YAML) index under a repository-wide lock on every `index.yaml` request, serializing concurrent requests for that repository while parsing.
+
+Use `oci` mode for Helm repositories whenever your upstream supports it. Limit `helm_mode: "index"` to small chart repositories.
+
+### Account for upstream quotas on public container registries
+
+Every tag-based OCI manifest request revalidates upstream regardless of `cache.metadata_ttl`, and Decant does not cache upstream registry bearer tokens—each upstream `401` challenge fetches a fresh token from the upstream token service.
+
+When proxying a public registry that enforces anonymous pull or request quotas, a permitted consumer sending repeated tag requests can spend the gateway's shared upstream quota. Once the upstream begins returning errors, uncached pulls fail for all consumers, while cached manifest metadata can still be reused after an upstream failure, including a failed tag revalidation. Where possible, pull images by immutable digest, place an authenticated private mirror or pull-through cache upstream of Decant, or tighten Decant's `rate_limits`.
+
+## Configure policy enforcement and understand its limits
+
+### Use fail-closed where unscanned container images must not run
+
+Decant's default `failure_mode` is `fail_open` (see [failure modes](registry.md#failure-modes) and [missing findings](architecture.md#missing-findings)).
+
+When a Trivy image scan fails—for example, on an unsupported image or when Trivy's JSON output exceeds Decant's 64 MiB report cap—Decant retries the scan every 1 minute (with a 6-minute worker lease) and never moves the job to a terminal failed state. Under `fail_open`, an image whose scan always fails stays pending indefinitely and continues to be served unscanned with reason `pass_through_pending`.
+
+Set `failure_mode` to `fail_closed` for `oci` (and `helm` if charts referencing unscanned images must also be blocked) anywhere unscanned images must not run. Monitor the `stalled_queue` and `fail_open` notifications in [alerts](alerts.md#respond-to-a-notification).
+
+### Understand advisory severity ratings and keep malware hard-blocked
+
+For OSV advisories (npm, PyPI, Maven, and NuGet), Decant reads severity **only** from GitHub's `database_specific.severity` field (`LOW`, `MODERATE`/`MEDIUM`, `HIGH`, `CRITICAL`). It does not parse Common Vulnerability Scoring System (CVSS) vectors. Any OSV advisory without that field is recorded as `unrated`.
+
+By default, Decant's `thresholds` block at `high` and warn at `medium`, and leave `unrated_as` unset. When `unrated_as` is unset, unrated findings never reach a severity threshold, so a "block at High" setting will allow unrated advisories.
+
+OSV malware advisories (`MAL-*`) are blocked regardless of severity rating only while `malware` remains in `hard_block_classes` (the default). **Always keep `malware` in `hard_block_classes`** when changing **Settings** or calling `PUT /api/v1/settings` (which replaces the entire settings document). If your policy also requires blocking or warning on unrated vulnerability advisories, set `unrated_as` in **Settings** (`thresholds.<ecosystem>.unrated_as`).
+
+### Use all-versions rules or fail-closed for must-block packages
+
+When a rule targets version ranges (`target.versions.ranges`), Decant parses each package version with the ecosystem's version comparer. If a version fails to parse, range rules do **not** match it; instead, Decant marks the version's data state as `unparseable`. Under `fail_open`, that version passes through—even past a `block_hard` range rule—with reason `pass_through_unparseable`.
+
+In npm specifically, Decant's comparer enforces strict Semantic Versioning (rejecting non-canonical spellings such as leading zeros like `01.2.3` or a leading `=` like `=1.2.3`), whereas the npm adapter indexes whatever version keys an upstream package metadata document serves.
+
+For any package that must be blocked reliably, either write the rule against all versions (`all: true`, which matches every version string without parsing) or set the ecosystem's `failure_mode` to `fail_closed` so unparseable versions are refused (`unverified_unparseable`). Monitor `fail_open` in [alerts](alerts.md#respond-to-a-notification), which fires whenever `pass_through_unparseable` occurs.
+
+### Block direct egress to prevent npm URL and Git dependency bypasses
+
+Decant's npm adapter rewrites only `dist.tarball` (and optionally adds `deprecated` warnings) when rendering package metadata. All dependency fields (`dependencies`, `optionalDependencies`, `devDependencies`, and related fields) pass through unchanged.
+
+If an allowed npm package version declares a direct URL tarball or Git dependency, the npm client fetches that dependency directly from the external host with no Decant policy check and no audit event.
+
+Do not rely on Decant alone to prevent direct fetches from external hosts. Block direct outbound internet egress from build hosts and developer environments where policy enforcement is required, allowing package traffic only through Decant.
+
+### Schedule audit exports before the retention cutoff
+
+When [audit retention](audit-history.md#enable-retention) is enabled (`audit_retention`), starting a new [audit export](audit-history.md#export-a-snapshot) (`POST /api/v1/audit/export` without a `cursor`) whose `since` timestamp is earlier than the current retention cutoff returns HTTP `400`.
+
+Resuming an already-started export with its saved `cursor` continues to work until the snapshot's 24-hour expiry, even if the cutoff advances in the meantime. Because active export snapshots protect their matching events from deletion, rejecting new exports before the cutoff prevents repeated exports from stalling pruning indefinitely (pruning lags by at most about 24 hours).
+
+Schedule automated export jobs well before events reach the retention cutoff, and keep database backups for any history older than your retention window.
+
+## Guidance for exception approvers
+
+Exceptions use dual control: nobody can approve or deny their own request. An approved exception creates an ordinary exact-version `allow` rule scoped to the requester for up to 90 days from approval (default 30 days; approvers can shorten the lifetime). No exception can override a hard-block rule (`block_hard`), a class listed in `hard_block_classes`, or incomplete findings when the ecosystem is set to `fail_closed`. Decant blocks exception requests when a malware finding is already present, though approval does not recheck eligibility (except for Helm chart exceptions tied to a `request_id`); once approved, malware findings stay blocked only while `malware` remains in `hard_block_classes`.
+
+Before approving an exception, check two behaviors that can grant broader access than the request text suggests:
+
+- **An exception covers every version spelling that compares equal.** Decant matches exact versions using the ecosystem's version comparer, not only literal string equality. For example, in npm, NuGet, and Helm, build metadata after `+` does not change equality (`1.2.3` also matches `1.2.3+build1`); in PyPI and NuGet, equivalent numeric forms such as `1.0` and `1.0.0` compare equal. Make sure allowing every equivalent spelling is acceptable for that package.
+- **An exception for a currently unblocked version waives future threshold findings.** Except for Helm chart exceptions tied to a `request_id` (which require a current chart block and complete image coverage), Decant allows users to request exceptions for package versions that are not currently blocked. Approving such a request writes an `allow` rule that overrides baseline severity thresholds for up to 90 days—pre-emptively waiving future findings that arrive during that window unless blocked by a `block_hard` rule or a class still listed in `hard_block_classes` (so future malware stays blocked only while `malware` remains in `hard_block_classes`). Before approving, check the requested versions with **Explain** (the console breakdown of why a version is allowed or blocked) to confirm each version is actually blocked today for the reason given, shorten the expiry to what is needed, and deny speculative requests.

@@ -2,13 +2,13 @@
 
 For a single Mac, see [Decant Desktop](desktop.md).
 
-Use the private Linux amd64 image from GitHub Container Registry. Authenticate the client with a credential that can read this package. For example, to check version 0.9.2 after publication, run
+Use the public Linux amd64 image from GitHub Container Registry (`ghcr.io/ottawacloudconsulting/decant-server`). No authentication is required to pull it. For example, to check a published version, run
 
 ```sh
-docker run --rm ghcr.io/ottawacloudconsulting/decant:0.9.2 version
+docker run --rm ghcr.io/ottawacloudconsulting/decant-server:<version> version
 ```
 
-For deployment, copy the full `ghcr.io/ottawacloudconsulting/decant@sha256:…` reference from the publishing job summary. The package contains a single platform manifest with the Git commit and version in its labels. It includes no separate BuildKit attestation. The image runs as UID and GID 65532. The default command is `decant serve -config /etc/decant/config.json`.
+For deployment, copy the full `ghcr.io/ottawacloudconsulting/decant-server@sha256:…` digest reference from the publishing job summary in GitHub Actions (see the [hardening guide](hardening.md#pin-the-container-image) for why). The package contains a single platform manifest with the Git commit and version in its labels. It includes no separate BuildKit attestation. The image runs as UID and GID 65532. The default command is `decant serve -config /etc/decant/config.json`.
 
 - Mount the configuration read-only. Bind the API and gateway to separate container ports. Terminate TLS at the proxy and restrict direct listener access.
 - Mount persistent writable storage at `/var/lib/decant` for the database and blob directory. Run one instance. Allow writes to `/tmp` for scanning. Take a [stopped backup](recovery.md) before upgrades.
