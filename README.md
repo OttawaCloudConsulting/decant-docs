@@ -1,6 +1,6 @@
 # Decant documentation
 
-[Start here](docs/index.md) for installation and operations. The [application repository](https://github.com/OttawaCloudConsulting/decant) contains the source and engineering constraints.
+[Start here](docs/index.md) for installation and operations. The [application repository](https://github.com/OttawaCloudConsulting/decant-server) contains the source and engineering constraints.
 
 ## Preview a change
 

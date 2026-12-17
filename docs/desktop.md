@@ -4,7 +4,7 @@ Decant Desktop packages the local gateway and web console into one macOS app. La
 
 ## Build and launch
 
-You need a Mac running macOS 14 or later, Go (see the version in [go.mod](https://github.com/OttawaCloudConsulting/decant/blob/main/go.mod)), and Xcode Command Line Tools. From the repository root, build and open the app:
+You need a Mac running macOS 14 or later, Go (see the version in [go.mod](https://github.com/OttawaCloudConsulting/decant-server/blob/main/go.mod)), and Xcode Command Line Tools. From the repository root, build and open the app:
 
 ```sh
 scripts/desktop/build-macos.sh
@@ -41,7 +41,7 @@ Open `Decant-macOS.dmg` and drag Decant onto the Applications shortcut. As long 
 
 ### Check for updates
 
-In Decant Desktop, open **Settings** to see the **Updates** panel above **Local cache** (this panel appears in the desktop app only). Opening **Settings** asks the GitHub Application Programming Interface (API) for the latest release of the `OttawaCloudConsulting/decant` repository. Decant reuses a successful answer that is less than an hour old; choose **Check again** to ask GitHub again right away. A failed check never starts or resets that one-hour window. If there is no successful answer from the last hour, opening **Settings** asks GitHub again; if one still exists, opening **Settings** keeps the existing status without asking GitHub until the hour is up, while **Check again** always asks right away. Decant never downloads or installs an update until you press the button.
+In Decant Desktop, open **Settings** to see the **Updates** panel above **Local cache** (this panel appears in the desktop app only). Opening **Settings** asks the GitHub Application Programming Interface (API) for the latest release of the `OttawaCloudConsulting/decant-server` repository. Decant reuses a successful answer that is less than an hour old; choose **Check again** to ask GitHub again right away. A failed check never starts or resets that one-hour window. If there is no successful answer from the last hour, opening **Settings** asks GitHub again; if one still exists, opening **Settings** keeps the existing status without asking GitHub until the hour is up, while **Check again** always asks right away. Decant never downloads or installs an update until you press the button.
 
 Only normal releases are offered: drafts, prereleases, and tags not shaped like `vMAJOR.MINOR.PATCH` are ignored. A release missing either `Decant-macOS.zip` or `Decant-macOS.zip.sha256` reports `release vX has no macOS download`. The check reads releases without signing in, so if the repository's releases are not public, the check fails (returning Hypertext Transfer Protocol (HTTP) 404 today).
 

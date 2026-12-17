@@ -8,7 +8,7 @@ Decant sits between package clients and their upstream registries. It caches art
 - **Shared service** — [Run the Linux container](container.md), mount persistent storage and create the first administrator. The image currently requires registry access.
 - **Docker and Helm** — [Configure the registry](registry.md), provision the scanning database and test a pull.
 
-Run commands that use `scripts/` from the root of the [application checkout](https://github.com/OttawaCloudConsulting/decant). Match scripts to the version you deploy.
+Run commands that use `scripts/` from the root of the [application checkout](https://github.com/OttawaCloudConsulting/decant-server). Match scripts to the version you deploy.
 
 ## Prepare for traffic
 
@@ -19,4 +19,4 @@ Run commands that use `scripts/` from the root of the [application checkout](htt
 
 ## Data sources
 
-Decant downloads advisory data from OSV and uses the Trivy database for image scans. The console can also fetch the CISA Known Exploited Vulnerabilities catalog. Review the terms of the enabled sources and the [third-party notices](https://github.com/OttawaCloudConsulting/decant/blob/main/THIRD_PARTY_NOTICES.md). Cached packages retain their own licences. Check upstream registry terms and permissions before serving them to other consumers.
+Decant downloads advisory data from OSV and uses the Trivy database for image scans. The console can also fetch the CISA Known Exploited Vulnerabilities catalog. Review the terms of the enabled sources and the [third-party notices](https://github.com/OttawaCloudConsulting/decant-server/blob/main/THIRD_PARTY_NOTICES.md). Cached packages retain their own licences. Check upstream registry terms and permissions before serving them to other consumers.

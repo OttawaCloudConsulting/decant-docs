@@ -4,7 +4,7 @@ Keep `listen.debug` on loopback. The full `/debug/vars` response includes proces
 
 ## Run the example
 
-Run one copy of [the alert filter](https://github.com/OttawaCloudConsulting/decant/blob/main/scripts/alerts.py) per Decant process. Replace the address below with that process's debug listener. This example prints notifications locally.
+Run one copy of [the alert filter](https://github.com/OttawaCloudConsulting/decant-server/blob/main/scripts/alerts.py) per Decant process. Replace the address below with that process's debug listener. This example prints notifications locally.
 
 ```bash
 while true; do
