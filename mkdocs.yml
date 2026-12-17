@@ -21,3 +21,4 @@ nav:
       - Alerts: alerts.md
       - Audit history: audit-history.md
       - Backup and restore: recovery.md
+      - Hardening: hardening.md
