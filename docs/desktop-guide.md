@@ -1,10 +1,10 @@
 # Decant Desktop user guide
 
-Decant Desktop runs a local package gateway and web console in one macOS app. When you point a package manager or container client at it, Decant caches downloads from public registries and checks each version against known vulnerability advisories and your policy rules before serving it.
+Decant Desktop runs a local package gateway and web console in one app for macOS and Linux. When you point a package manager or container client at it, Decant caches downloads from public registries and checks each version against known vulnerability advisories and your policy rules before serving it.
 
 A vulnerability advisory is a published report describing a known security flaw in specific versions of a package, its severity (such as low, medium, high, or critical), and usually the version that fixes it. Decant downloads package advisories from the Open Source Vulnerabilities (OSV) database (`osv.dev`) and tracks actively exploited flaws from the United States Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) catalog.
 
-Decant Desktop proxies five public sources: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub. If you have not built or installed the app yet, start with [Decant for macOS](desktop.md#build-and-launch) (for server-only features such as Helm, private upstreams, user accounts, tokens, and approval queues, see [Storage and data sources](desktop.md#storage-and-data-sources)).
+Decant Desktop proxies five public sources: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub. This guide applies to both macOS and Linux (the screenshots come from macOS, and keyboard shortcuts differ on Linux—see [Keyboard shortcuts](desktop-linux.md#keyboard-shortcuts)). If you have not built or installed the app yet, start with [Decant for macOS](desktop.md#build-and-launch) or [Decant for Linux](desktop-linux.md#build). For server-only features such as Helm, private upstreams, user accounts, tokens, and approval queues, see [Storage and data sources](desktop.md#storage-and-data-sources).
 
 This guide has two parts:
 
@@ -31,7 +31,7 @@ When advisory or scan data is incomplete (for example, missing or stale), any kn
 
 ### Point a package manager at Decant
 
-Decant's gateway listens only on your Mac's loopback address (`127.0.0.1:4874`). Any local process on your Mac can pull through it without signing in, and Decant never edits your package manager configuration. Copy the Uniform Resource Locator (URL) or pull command for your client from **Home → Local gateway**, or use these defaults:
+Decant's gateway listens only on your computer's loopback address (`127.0.0.1:4874`). Any local process on your computer can pull through it without signing in, and Decant never edits your package manager configuration. Copy the Uniform Resource Locator (URL) or pull command for your client from **Home → Local gateway**, or use these defaults:
 
 | Client setting | Default value |
 |---|---|
@@ -208,7 +208,7 @@ Advisories change after you install packages, so a version that was clean when y
 
 Every page shares the same navigation shell:
 
-- **Left sidebar:** lists all eight pages in order—**Home**, **Request lookup**, **Pulled packages**, **Check a file**, **Audit trail**, **Dashboards**, **Rules**, and **Settings**—with **This Mac / Local Admin** at the bottom.
+- **Left sidebar:** lists all eight pages in order—**Home**, **Request lookup**, **Pulled packages**, **Check a file**, **Audit trail**, **Dashboards**, **Rules**, and **Settings**—with **This computer / Local Admin** at the bottom.
 - **Top bar:** shows a **Request ID** box and **Inspect** button (which opens that request from any page) and a dark mode toggle. **Home** also puts a refresh icon button in the top bar; **Pulled packages**, **Dashboards**, and **Rules** have a **Refresh** button beside the heading, and **Settings** has **Reload**.
 
 Counts, dates, request IDs, and rule IDs in the screenshots below come from the example run and will differ on your Mac.
@@ -218,7 +218,7 @@ Counts, dates, request IDs, and rule IDs in the screenshots below come from the 
 Titled **Dashboard** (shown in [Start Decant and check advisory coverage](#start-decant-and-check-advisory-coverage)), **Home** brings together setup details and recent activity:
 
 - **Coding agent:** **Install and pull through Decant** (**Copy install skill**, **Preview install skill**) and **Report and fix vulnerabilities** (**Copy vulnerability skill**, **Preview vulnerability skill**). See [Coding agent skills](desktop.md#coding-agent-skills).
-- **Local gateway:** displays the **Listening** badge ("While Decant is open, any app on this Mac can pull packages and images without signing in.") and one row per source (`Docker Hub example`, `Maven mirror`, `npm registry`, `NuGet source`, `pip index`) with a **Copy** button and live status (`Advisories complete`, `Advisories unavailable`, or `Advisories stale`; for Docker Hub, `Scans require Trivy`, `Trivy active`, `Trivy database stale`, or `Trivy unavailable`). Choose the refresh button in the top bar to re-check advisory coverage.
+- **Local gateway:** displays the **Listening** badge ("While Decant is open, any app on this computer can pull packages and images without signing in.") and one row per source (`Docker Hub example`, `Maven mirror`, `npm registry`, `NuGet source`, `pip index`) with a **Copy** button and live status (`Advisories complete`, `Advisories unavailable`, or `Advisories stale`; for Docker Hub, `Scans require Trivy`, `Trivy active`, `Trivy database stale`, or `Trivy unavailable`). Choose the refresh button in the top bar to re-check advisory coverage.
 - **Enforced blocks** and **Fail-open events:** when Decant has recorded enforced blocks or fail-open events in the last 30 days (UTC), **Home** adds a summary card with the 30-day count, a daily bar chart, and a link to **Dashboards** (**Investigate blocked downloads** or **Check gaps in advisory data**).
 - **Security watchlist:** choose **Check my pulls** ("Compare both lists with your last 30 days of pulls.") to check your pulls against both lists and display match counts for advisories and Common Vulnerabilities and Exposures (CVE) entries (for example, `0 of 10 advisories matched your pulls.` and `0 of 10 CVEs matched your pulls.`; any match links to **Pulled packages**):
     - **Critical package vulnerabilities** (`OSV top 10 by last update`), linking each entry to `osv.dev`.
