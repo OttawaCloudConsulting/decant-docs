@@ -4,8 +4,8 @@ Decant sits between package clients and their upstream registries. It caches art
 
 ## Choose an installation
 
-- **One Mac** — [Build Decant Desktop](desktop.md), open the app and try an npm pull without changing your global settings.
-- **One Linux workstation** — [Build Decant for Linux](desktop-linux.md), run the single-file AppImage on `x86_64` (64-bit Intel or AMD) Linux and try an npm pull without changing your global settings.
+- **One Mac** — [Download or build Decant Desktop](desktop.md), open the app, and try an npm pull without changing your global settings.
+- **One Linux workstation** — [Download or build Decant for Linux](desktop-linux.md), run the single-file AppImage on `x86_64` (64-bit Intel or AMD) Linux, and try an npm pull without changing your global settings.
 - **Shared service** — [Run the Linux container](container.md), mount persistent storage and create the first administrator. The image currently requires registry access.
 - **Docker and Helm** — [Configure the registry](registry.md), provision the scanning database and test a pull.
 
