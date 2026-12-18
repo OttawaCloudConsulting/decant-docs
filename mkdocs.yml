@@ -13,8 +13,9 @@ nav:
   - Start here: index.md
   - Installation:
       - macOS desktop: desktop.md
+      - Linux desktop: desktop-linux.md
       - Linux container: container.md
-  - macOS user guide: desktop-guide.md
+  - Desktop user guide: desktop-guide.md
   - How Decant works: architecture.md
   - Operations:
       - Container images and Helm: registry.md

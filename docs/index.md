@@ -1,10 +1,11 @@
 # Install and operate Decant
 
-Decant sits between package clients and their upstream registries. It caches artifacts, applies policy for the requesting consumer and records the decision. These guides cover the single-host service and the macOS app.
+Decant sits between package clients and their upstream registries. It caches artifacts, applies policy for the requesting consumer and records the decision. These guides cover the single-host service and the macOS and Linux desktop apps.
 
 ## Choose an installation
 
 - **One Mac** — [Build Decant Desktop](desktop.md), open the app and try an npm pull without changing your global settings.
+- **One Linux workstation** — [Build Decant for Linux](desktop-linux.md), run the single-file AppImage on `x86_64` (64-bit Intel or AMD) Linux and try an npm pull without changing your global settings.
 - **Shared service** — [Run the Linux container](container.md), mount persistent storage and create the first administrator. The image currently requires registry access.
 - **Docker and Helm** — [Configure the registry](registry.md), provision the scanning database and test a pull.
 
