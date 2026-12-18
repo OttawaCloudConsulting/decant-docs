@@ -53,7 +53,13 @@ Running the AppImage requires two things on the host:
 
 ### Launch the app
 
-Put `Decant-Linux-x86_64.AppImage` in a folder your user account owns and can write to (required for in-app updates), make it executable, and run it:
+To skip building from source, download `Decant-Linux-x86_64.AppImage` and its checksum file `Decant-Linux-x86_64.AppImage.sha256` from the [GitHub Releases page](https://github.com/OttawaCloudConsulting/decant-server/releases). From the folder holding both files, verify the SHA-256 checksum:
+
+```sh
+sha256sum -c Decant-Linux-x86_64.AppImage.sha256
+```
+
+Place `Decant-Linux-x86_64.AppImage` (whether downloaded or built in `dist/`) in a folder your user account owns and can write to, which in-app updates require. A downloaded AppImage is not executable by default; mark it executable and run it:
 
 ```sh
 chmod +x Decant-Linux-x86_64.AppImage

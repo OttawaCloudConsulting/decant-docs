@@ -22,12 +22,36 @@ The script accepts `vMAJOR.MINOR.PATCH` and an optional prerelease label such as
 - **With a version:** the script stamps the version into the binary and into `Info.plist` (`Info.plist` receives only the numbers before any prerelease label). **Settings → Updates** shows it as the current version.
 - **Without a version:** the script creates a development build. **Settings → Updates** shows the current version as `Development build`, and every release counts as newer, so **Updates** offers the latest release.
 
-The build script creates a universal app for Apple silicon and Intel, signs it ad hoc (signed locally on the build machine with no Apple developer identity, and not notarized—checked and approved by Apple), and writes five files into `dist/`, replacing any previous `Decant.app` and `Decant-macOS.*` files there:
+The build script compiles a universal app for Apple silicon and Intel and writes five files into `dist/`, replacing any previous `Decant.app` and `Decant-macOS.*` files there:
 
 - `dist/Decant.app` — the macOS application bundle.
-- `dist/Decant-macOS.dmg` — the installer disk image, containing `Decant.app` and an `Applications` shortcut to drag it onto. The script mounts the finished image read-only, verifies the app's signature and the `Applications` shortcut on it, then unmounts it.
+- `dist/Decant-macOS.dmg` — the installer disk image, containing `Decant.app` and an `Applications` shortcut to drag it onto. After creating the image, the script mounts it read-only, verifies the app's signature and the `Applications` shortcut, and unmounts it.
 - `dist/Decant-macOS.zip` — the archive downloaded by the in-app updater.
-- `dist/Decant-macOS.dmg.sha256` and `dist/Decant-macOS.zip.sha256` — checksum files, each containing one line in `shasum` format: the Secure Hash Algorithm 256 (SHA-256) digest, two spaces, then the file name.
+- `dist/Decant-macOS.dmg.sha256` — checksum file for the disk image in `shasum` format: the Secure Hash Algorithm 256 (SHA-256) digest, two spaces, then the file name.
+- `dist/Decant-macOS.zip.sha256` — checksum file for the updater archive, in the same `shasum` format.
+
+By default, with no signing variables set, the build script signs `Decant.app` ad hoc (`codesign --sign -`, a local signature made without an Apple developer certificate), leaves `Decant-macOS.dmg` unsigned, and does not notarize either file. Continuous integration (CI)—the project's GitHub Actions builds—runs this way because it holds no signing secrets. macOS Gatekeeper (macOS's check on apps downloaded from the internet) blocks an ad hoc signed download until the user explicitly allows it.
+
+To sign with an Apple Developer ID (Apple's certificate for distributing Mac apps outside the App Store) and optionally notarize the build (Apple's automated scan and approval for distribution), set one or both environment variables:
+
+- `DECANT_SIGN_IDENTITY` — the name of a "Developer ID Application" signing identity in the build Mac's keychain, for example `"Developer ID Application: Ottawa Cloud Consulting Inc. (TK9UMMPVT4)"`. With this variable set, the script signs `Decant.app` with the hardened runtime (an Apple security setting required for notarization) and a secure timestamp, and also signs `Decant-macOS.dmg`.
+- `DECANT_NOTARY_PROFILE` — the name of a `notarytool` keychain profile created once with `xcrun notarytool store-credentials`. With this variable set, the script submits the app and then the disk image to Apple's notary service, waits for Apple's verdict, staples (attaches) the approval ticket to each file so Gatekeeper accepts them even offline, and checks each with `stapler validate` and `spctl`.
+
+`DECANT_NOTARY_PROFILE` requires `DECANT_SIGN_IDENTITY`. If you set only the notary profile, the script stops with exit status `2` and prints `DECANT_NOTARY_PROFILE needs DECANT_SIGN_IDENTITY: Apple notarizes only Developer ID signed code.` Notarizing requires a network connection to Apple, and each submission typically takes a few minutes. If Apple does not accept a file, the script stops with an error and tells you to inspect the reason with `xcrun notarytool log <id> --keychain-profile <profile>`.
+
+Create the `notarytool` keychain profile once before notarizing, replacing `decant-notary` (if you want another profile name), `you@example.com`, and `TEAMID1234` with your own profile name, Apple ID, and team ID:
+
+```sh
+xcrun notarytool store-credentials "decant-notary" --apple-id "you@example.com" --team-id "TEAMID1234"
+```
+
+The command prompts for an app-specific password (created at `account.apple.com` under **Sign-In and Security → App-Specific Passwords**), verifies it with Apple, and saves it in your keychain. To authenticate with an App Store Connect Application Programming Interface (API) key instead, replace `--apple-id` and `--team-id` with `--key "$HOME/AuthKey_ABC123DEFG.p8" --key-id "ABC123DEFG" --issuer "00000000-0000-0000-0000-000000000000"`, substituting the path to your `.p8` key file, its key ID, and your issuer ID.
+
+For example, to build, sign, and notarize a release (substituting your own signing identity and keychain profile name):
+
+```sh
+DECANT_SIGN_IDENTITY="Developer ID Application: Ottawa Cloud Consulting Inc. (TK9UMMPVT4)" DECANT_NOTARY_PROFILE="decant-notary" scripts/desktop/build-macos.sh v0.15.0
+```
 
 The build packages the checked-in web console, so if you edit files in `web/`, run `npm ci --ignore-scripts` and `npm run build` in `web/` before rebuilding the app.
 
@@ -37,7 +61,48 @@ To publish a release, attach `Decant-macOS.dmg`, `Decant-macOS.zip`, `Decant-mac
 
 ## Install and update
 
-Open `Decant-macOS.dmg` and drag Decant onto the Applications shortcut. As long as your user account can write to the folder holding `Decant.app`, later updates need no administrator password. If you built Decant yourself, you can install it from `dist/Decant-macOS.dmg` or move `dist/Decant.app` directly into Applications.
+### Download and verify
+
+You can install a prebuilt release instead of building from source. Download `Decant-macOS.dmg` and its checksum file `Decant-macOS.dmg.sha256` from the [GitHub Releases page](https://github.com/OttawaCloudConsulting/decant-server/releases). Each release also includes `Decant-macOS.zip` and `Decant-macOS.zip.sha256`, which the in-app updater downloads rather than manual installs.
+
+From the folder holding both files, verify the SHA-256 checksum before opening the disk image:
+
+```sh
+shasum -a 256 -c Decant-macOS.dmg.sha256
+```
+
+Each `.sha256` file holds the digest, two spaces, and the file name.
+
+### Install and first launch
+
+Open `Decant-macOS.dmg` and drag `Decant.app` onto the `Applications` shortcut. If you built Decant yourself, install it from `dist/Decant-macOS.dmg` or move `dist/Decant.app` directly into `Applications`. As long as your user account can write to the folder holding `Decant.app`, later in-app updates need no administrator password.
+
+How Decant opens the first time depends on whether that copy was notarized—each release's notes say how it was signed:
+
+- **Notarized release:** Apple has scanned and approved the app for distribution. It opens normally the first time, with at most macOS's standard "downloaded from the Internet" confirmation.
+- **Not notarized (ad hoc signed, or Developer ID signed without notarization):** macOS Gatekeeper (macOS's check on apps downloaded from the internet) blocks it on first launch. Only after verifying the SHA-256 checksum above, allow it in macOS:
+
+    1. Try to open Decant from `Applications`; macOS blocks it.
+    2. Open **System Settings → Privacy & Security**, scroll to **Security**, and choose **Open Anyway** for Decant (this button is available for about an hour after the blocked attempt).
+    3. Confirm **Open** in the dialog that follows, entering your login password if asked.
+
+To check which kind of copy is installed in `/Applications`, run:
+
+```sh
+spctl --assess --type execute --verbose=2 /Applications/Decant.app
+```
+
+- A notarized app reports `accepted` and `source=Notarized Developer ID`.
+- A Developer ID signed app that is not notarized is rejected with `source=Unnotarized Developer ID`.
+- An ad hoc signed app is rejected.
+
+To confirm an ad hoc signature directly, run:
+
+```sh
+codesign -dv /Applications/Decant.app
+```
+
+An ad hoc copy shows `Signature=adhoc`.
 
 ### Check for updates
 
@@ -89,7 +154,7 @@ To update itself, `Decant.app` must belong to your user account and be installed
 
 ### Trust and signing limits
 
-Decant trusts an update because it came over Hypertext Transfer Protocol Secure (HTTPS) from GitHub and matches the release's SHA-256 checksum. Its ad hoc signature confirms that the app is intact, not who built it, and the updated app is still not notarized.
+Decant trusts an update because it is downloaded over Hypertext Transfer Protocol Secure (HTTPS) from GitHub and matches the release's SHA-256 checksum (and GitHub's own digest for the file when GitHub reports one). Before installing a macOS update, Decant checks the new app's bundle identifier (`com.ottawacloudconsulting.decant`), checks that its version matches the release, and runs `codesign --verify --strict` to confirm the signature is valid. It does not check who signed the app—there is no team identity check. Whether the updated app is notarized depends on how that release was built: an ad hoc signature confirms that the app is intact, not who built it, whereas a Developer ID signature also identifies the developer.
 
 ## Try a pull
 
