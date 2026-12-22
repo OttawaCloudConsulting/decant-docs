@@ -10,31 +10,6 @@ Decant for Linux supports `x86_64` (64-bit Intel or AMD) Linux only and ships as
 
 For a walkthrough of the console pages and policy workflow, see the [Decant Desktop user guide](desktop-guide.md).
 
-## Build
-
-You need an `x86_64` Linux machine with Docker. From the root of a `decant-server` checkout, run:
-
-```sh
-scripts/desktop/build-linux.sh
-```
-
-To stamp a version into the build, pass a version tag (`scripts/desktop/build-linux.sh [vMAJOR.MINOR.PATCH]`):
-
-```sh
-scripts/desktop/build-linux.sh v0.15.0
-```
-
-The script accepts the same version formats as `build-macos.sh`: `vMAJOR.MINOR.PATCH` with an optional prerelease label (such as `v0.15.0-rc.1`). With a version tag, the app reports that version; without one, it creates a development build and **Settings → Updates** offers every release (same rule as [Build and launch](desktop.md#build-and-launch)).
-
-The script builds inside a pinned Ubuntu 22.04 container and writes two files to `dist/`:
-
-- `dist/Decant-Linux-x86_64.AppImage` — the AppImage executable.
-- `dist/Decant-Linux-x86_64.AppImage.sha256` — checksum file in `sha256sum` format: the Secure Hash Algorithm 256 (SHA-256) digest, two spaces, then the file name.
-
-To verify a build locally, run `scripts/desktop/test-linux.sh`. It checks the checksum file and runs the AppImage in throwaway Docker containers on Ubuntu 22.04, 24.04, and 26.04, Debian 12 and 13, Fedora 43, and Arch Linux.
-
-To publish a release, attach both `Decant-Linux-x86_64.AppImage` and `Decant-Linux-x86_64.AppImage.sha256` to the GitHub release. Linux in-app updates require both files.
-
 ## Install and run
 
 ### System requirements
@@ -55,15 +30,15 @@ Running the AppImage requires two things on the host:
     APPIMAGE_EXTRACT_AND_RUN=1 ./Decant-Linux-x86_64.AppImage
     ```
 
-### Launch the app
+### Download and launch
 
-To skip building from source, download `Decant-Linux-x86_64.AppImage` and its checksum file `Decant-Linux-x86_64.AppImage.sha256` from the [GitHub Releases page](https://github.com/OttawaCloudConsulting/decant-server/releases). From the folder holding both files, verify the SHA-256 checksum:
+Download `Decant-Linux-x86_64.AppImage` and its checksum file `Decant-Linux-x86_64.AppImage.sha256` from the [GitHub Releases page](https://github.com/OttawaCloudConsulting/decant-server/releases). From the folder holding both files, verify the Secure Hash Algorithm 256 (SHA-256) checksum:
 
 ```sh
 sha256sum -c Decant-Linux-x86_64.AppImage.sha256
 ```
 
-Place `Decant-Linux-x86_64.AppImage` (whether downloaded or built in `dist/`) in a folder your user account owns and can write to, which in-app updates require. A downloaded AppImage is not executable by default; mark it executable and run it:
+Place `Decant-Linux-x86_64.AppImage` in a folder your user account owns and can write to, which in-app updates require. A downloaded AppImage is not executable by default; mark it executable and run it:
 
 ```sh
 chmod +x Decant-Linux-x86_64.AppImage
@@ -96,28 +71,6 @@ The Linux app has no menu bar and uses Linux shortcuts instead of macOS `Command
 - **Back and Forward:** `Alt+Left` and `Alt+Right` (macOS uses `Command-[` and `Command-]`)
 
 Copy confirmations in the console also reference `Ctrl+V` and `Ctrl+C` instead of `Command-V` and `Command-C` (for example, `Copied the install skill. Paste it into your coding agent with Ctrl+V.`).
-
-## Updates
-
-**Settings** (the app's settings screen) includes the **Updates** panel, which checks GitHub Releases, displays update states, enforces checksum rules, and handles timing the same way as on macOS. See [Install and update](desktop.md#install-and-update), [Check for updates](desktop.md#check-for-updates), and [Download and install](desktop.md#download-and-install) for shared behavior.
-
-Linux differences:
-
-- **Download and checks:** Decant downloads `Decant-Linux-x86_64.AppImage` into the X Desktop Group (XDG) cache folder `$XDG_CACHE_HOME/decant/update` (default `~/.cache/decant/update`) and checks it against `Decant-Linux-x86_64.AppImage.sha256` and GitHub's digest for the release file when reported. Before installing, Decant confirms the downloaded file is an AppImage and runs it with `-version` to verify that it matches the release version.
-- **In-place replacement:** A helper waits for Decant to close, replaces the AppImage file in place (keeping its current file name and folder), records the result in `$XDG_CACHE_HOME/decant/update.log` (default `~/.cache/decant/update.log`), and starts the new AppImage. As on macOS, a custom `-port` argument is not kept when Decant reopens.
-- **Release requirements:** A GitHub release must include both `Decant-Linux-x86_64.AppImage` and `Decant-Linux-x86_64.AppImage.sha256` for Linux updates.
-
-### When Download is unavailable
-
-If Decant cannot replace the running AppImage, **Download** is disabled and **Settings** displays the reason:
-
-- **Not running from its AppImage:** `This copy of Decant is not running from its AppImage, so it cannot update itself. Download Decant-Linux-x86_64.AppImage to update.`
-- **Owned by another user:** `The AppImage belongs to another user, so Decant cannot replace it. Download Decant-Linux-x86_64.AppImage to a folder you own to update.`
-- **Unwritable folder:** `Decant cannot write to <folder>. Move the AppImage to a folder you own to update.`
-
-### Trust and signing
-
-The Linux AppImage has no code signature. Trust rests on Hypertext Transfer Protocol Secure (HTTPS) downloads from GitHub, verification against the release's SHA-256 checksum and GitHub's digest, and the `-version` check before install.
 
 ## Try a pull
 
@@ -159,6 +112,28 @@ This writes `squashfs-root/` in the current folder. Inside the AppImage, the ski
 
 As on macOS, those bundled files contain the default port `4874`. If you run Decant on another port, copy from the app window instead.
 
+## Updates
+
+**Settings** (the app's settings screen) includes the **Updates** panel, which checks GitHub Releases, displays update states, enforces checksum rules, and handles timing the same way as on macOS. See [Updates](desktop.md#updates) ([Check for updates](desktop.md#check-for-updates) and [Download and install](desktop.md#download-and-install)) for shared behavior.
+
+Linux differences:
+
+- **Download and checks:** Decant downloads `Decant-Linux-x86_64.AppImage` into the X Desktop Group (XDG) cache folder `$XDG_CACHE_HOME/decant/update` (default `~/.cache/decant/update`) and checks it against `Decant-Linux-x86_64.AppImage.sha256` and GitHub's digest for the release file when reported. Before installing, Decant confirms the downloaded file is an AppImage and runs it with `-version` to verify that it matches the release version.
+- **In-place replacement:** A helper waits for Decant to close, replaces the AppImage file in place (keeping its current file name and folder), records the result in `$XDG_CACHE_HOME/decant/update.log` (default `~/.cache/decant/update.log`), and starts the new AppImage. As on macOS, a custom `-port` argument is not kept when Decant reopens.
+- **Release requirements:** A GitHub release must include both `Decant-Linux-x86_64.AppImage` and `Decant-Linux-x86_64.AppImage.sha256` for Linux updates.
+
+### When Download is unavailable
+
+If Decant cannot replace the running AppImage, **Download** is disabled and **Settings** displays the reason:
+
+- **Not running from its AppImage:** `This copy of Decant is not running from its AppImage, so it cannot update itself. Download Decant-Linux-x86_64.AppImage to update.`
+- **Owned by another user:** `The AppImage belongs to another user, so Decant cannot replace it. Download Decant-Linux-x86_64.AppImage to a folder you own to update.`
+- **Unwritable folder:** `Decant cannot write to <folder>. Move the AppImage to a folder you own to update.`
+
+### Trust and signing
+
+The Linux AppImage has no code signature. Trust rests on Hypertext Transfer Protocol Secure (HTTPS) downloads from GitHub, verification against the release's SHA-256 checksum and GitHub's digest, and the `-version` check before install.
+
 ## Local access and storage
 
 ### Where Decant keeps its files
@@ -178,3 +153,28 @@ The AppImage carries Decant's licence and third-party notice files in `usr/share
 ### Local access and data sources
 
 Local gateway access rules, the read-only vulnerability check route, upstream data sources, and the list of server-only features are the same as on macOS—with the Linux storage and Trivy paths above. See [Local access and storage](desktop.md#local-access-and-storage) ([What is reachable on the local port](desktop.md#what-is-reachable-on-the-local-port) and [Storage and data sources](desktop.md#storage-and-data-sources)).
+
+## Build from source
+
+To build Decant for Linux yourself instead of downloading a release, you need an `x86_64` Linux machine with Docker. From the root of a `decant-server` checkout, run:
+
+```sh
+scripts/desktop/build-linux.sh
+```
+
+To stamp a version into the build, pass a version tag (`scripts/desktop/build-linux.sh [vMAJOR.MINOR.PATCH]`):
+
+```sh
+scripts/desktop/build-linux.sh v0.15.0
+```
+
+The script accepts the same version formats as `build-macos.sh`: `vMAJOR.MINOR.PATCH` with an optional prerelease label (such as `v0.15.0-rc.1`). With a version tag, the app reports that version; without one, it creates a development build and **Settings → Updates** offers every release (same rule as [Build from source](desktop.md#build-from-source)).
+
+The script builds inside a pinned Ubuntu 22.04 container and writes two files to `dist/`:
+
+- `dist/Decant-Linux-x86_64.AppImage` — the AppImage executable. Move it to a folder your user account owns and can write to if you want in-app updates to replace it in place.
+- `dist/Decant-Linux-x86_64.AppImage.sha256` — checksum file in `sha256sum` format: the SHA-256 digest, two spaces, then the file name.
+
+To verify a build locally, run `scripts/desktop/test-linux.sh`. It checks the checksum file and runs the AppImage in throwaway Docker containers on Ubuntu 22.04, 24.04, and 26.04, Debian 12 and 13, Fedora 43, and Arch Linux.
+
+To publish a release, attach both `Decant-Linux-x86_64.AppImage` and `Decant-Linux-x86_64.AppImage.sha256` to the GitHub release. Linux in-app updates require both files.
