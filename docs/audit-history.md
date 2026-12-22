@@ -1,3 +1,7 @@
+---
+icon: decant/history
+---
+
 # Export and retain audit history
 
 ## Export a snapshot

@@ -1,10 +1,35 @@
 site_name: Decant
 site_description: Install and operate the Decant package gateway
+site_url: https://ottawacloudconsulting.github.io/decant-docs/
 repo_url: https://github.com/OttawaCloudConsulting/decant-docs
 edit_uri: edit/main/docs/
 theme:
-  name: mkdocs
-  color_mode: auto
+  variant: modern
+  custom_dir: overrides
+  logo: images/brand/decant.svg
+  favicon: images/brand/decant.svg
+  font: false
+  icon:
+    menu: decant/menu
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: decant/moon
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: decant/sun
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - content.code.copy
+    - content.action.edit
+extra_css:
+  - stylesheets/decant.css
 plugins:
   - search
 validation:

@@ -1,3 +1,7 @@
+---
+icon: decant/pulse
+---
+
 # How a package request works
 
 A single Decant service exposes a gateway for clients and a management API for the web console. The gateway serves npm, PyPI, Maven, NuGet, OCI images and Helm charts. The management API controls access, rules and exceptions.

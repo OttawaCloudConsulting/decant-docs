@@ -1,3 +1,7 @@
+---
+icon: decant/shield
+---
+
 # Harden a Decant deployment
 
 A Decant server runs as a single process with two network listeners: the **gateway listener** (`listen.gateway`), where package managers and container clients pull artifacts, and the **management listener** (`listen.api`), which serves the web console and management Application Programming Interface (API). Decant also expects a TLS reverse proxy in front of both listeners.

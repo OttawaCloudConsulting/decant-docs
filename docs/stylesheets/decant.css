@@ -1,0 +1,503 @@
+/* Decant Desktop look for the docs. Tokens come from web/src/style.css in
+   decant-server. The theme's root font size is 20px, so 1rem here is 20px. */
+
+html {
+  scrollbar-gutter: auto;
+}
+
+body {
+  --canvas: #f2f5f7;
+  --paper: #fff;
+  --ink: #15202a;
+  --muted: #586575;
+  --line: #e4ebef;
+  --accent: #006477;
+  --selected: #dff7f5;
+  --bloom: #acf0e5a6;
+  --sky: #9edffc8f;
+  --shine: linear-gradient(115deg, #6cf3d1, #6ccfee);
+  --on-shine: #14232c;
+  --shadow: 0 5px 18px #18394a06, 0 1px 3px #18394a05;
+  --round: 1.1rem;
+  --gap: .95rem;
+  --rail: 11.4rem;
+
+  --md-text-font-family: "Inter", "Avenir Next", "Lato", "Segoe UI", sans-serif;
+  --md-code-font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+body[data-md-color-scheme="slate"] {
+  --canvas: #191721;
+  --paper: #262430;
+  --ink: #faf5f5;
+  --muted: #c2bacb;
+  --line: #403d4d;
+  --accent: #ffba94;
+  --selected: #4a3340;
+  --bloom: #842c504d;
+  --sky: #853e266b;
+  --shine: linear-gradient(115deg, #ffbf80, #ff8ba8);
+  --shadow: 0 8px 24px #0a07112b, inset 0 1px 0 #ffffff0c;
+}
+
+/* Map the tokens onto the theme. */
+body[data-md-color-scheme][data-md-color-primary] {
+  --md-default-fg-color: var(--ink);
+  --md-default-fg-color--light: var(--muted);
+  --md-default-fg-color--lighter: color-mix(in srgb, var(--muted) 45%, transparent);
+  --md-default-fg-color--lightest: var(--line);
+  --md-default-bg-color: var(--paper);
+  --md-default-bg-color--light: color-mix(in srgb, var(--paper) 92%, transparent);
+  --md-primary-fg-color: var(--accent);
+  --md-accent-fg-color: var(--accent);
+  --md-accent-fg-color--transparent: var(--selected);
+  --md-accent-bg-color: var(--paper);
+  --md-typeset-color: var(--ink);
+  --md-typeset-a-color: var(--accent);
+  --md-typeset-table-color: var(--line);
+  --md-typeset-table-color--light: var(--canvas);
+  --md-code-bg-color: var(--canvas);
+  --md-code-fg-color: var(--ink);
+
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+/* Fixed, so long pages keep the same wash as the app window. */
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background:
+    radial-gradient(ellipse 52% 64% at 78% -10%, var(--bloom), transparent),
+    radial-gradient(ellipse 42% 58% at 104% 10%, var(--sky), transparent),
+    radial-gradient(ellipse 39% 57% at -6% 98%, var(--bloom), transparent);
+}
+
+body[data-md-color-scheme="slate"] .md-logo img {
+  filter: hue-rotate(195deg) saturate(1.3) brightness(1.2);
+}
+
+/* Header controls. The theme script replaces the drawer and search labels with
+   buttons, so rules for them match both forms. */
+.md-header {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Blur content scrolling underneath, fading out so the wash shows no seam. */
+.md-header::before {
+  position: absolute;
+  inset: 0 0 -.6rem;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+  -webkit-backdrop-filter: blur(.6rem);
+  backdrop-filter: blur(.6rem);
+  -webkit-mask-image: linear-gradient(#000 75%, transparent);
+  mask-image: linear-gradient(#000 75%, transparent);
+}
+
+.md-header__inner {
+  gap: .5rem;
+  padding-block: .55rem;
+}
+
+.md-header__title {
+  font-weight: 650;
+}
+
+.md-header__button.md-icon {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  border-radius: .75rem;
+  box-shadow: var(--shadow);
+}
+
+.md-header__button.md-icon[hidden] {
+  display: none;
+}
+
+.md-header__button.md-icon:hover {
+  background: var(--selected);
+  opacity: 1;
+}
+
+.md-search {
+  padding: 0;
+}
+
+.md-search__button {
+  width: 17rem;
+  height: 2.3rem;
+  color: var(--muted);
+  background: var(--paper);
+  border-radius: .8rem;
+  box-shadow: var(--shadow);
+}
+
+.md-search__button:is(:hover, :focus) {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.md-search__button::before {
+  top: .65rem;
+  background: var(--muted);
+}
+
+.md-search__button::after {
+  top: .5rem;
+  right: .5rem;
+  padding: .25rem .5rem;
+  color: var(--ink);
+  background: var(--canvas);
+  border-radius: .5rem;
+}
+
+[dir="ltr"] .md-header__source {
+  width: auto;
+  margin-left: 0;
+  padding-right: .7rem;
+  background: var(--paper);
+  border-radius: .75rem;
+  box-shadow: var(--shadow);
+}
+
+.md-header .md-source__icon {
+  height: 2.3rem;
+}
+
+.md-header .md-source__icon svg {
+  margin-top: .55rem;
+}
+
+.md-header .md-source__repository {
+  max-width: none;
+  font-size: .65rem;
+  font-weight: 600;
+}
+
+.md-header .md-source__facts {
+  display: none;
+}
+
+/* Navigation, shared by the rail and the mobile drawer */
+.md-nav--primary .md-nav__link {
+  gap: .65rem;
+  align-items: center;
+  margin-inline: 0;
+  padding: .43rem .7rem;
+  color: var(--muted);
+  font-weight: 500;
+  border-radius: .7rem;
+}
+
+.md-nav--primary .md-nav__link svg {
+  width: 1rem;
+  height: 1rem;
+  opacity: 1;
+}
+
+.md-nav--primary a.md-nav__link:is(:hover, :focus):not(.md-nav__link--active) {
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+.md-nav--primary .md-nav__item a.md-nav__link--active {
+  color: var(--on-shine);
+  font-weight: 700;
+  background: var(--shine);
+  box-shadow: inset 0 1px 5px #ffffff85, 0 4px 10px #18394a09;
+}
+
+.md-nav--primary > .md-nav__title[for="__drawer"] {
+  color: var(--ink);
+  font-size: 1.24rem;
+  font-weight: 650;
+  letter-spacing: -.05em;
+}
+
+/* Content panel */
+.md-content {
+  min-width: 0;
+}
+
+[dir] .md-main__inner > .md-content > .md-content__inner.md-typeset {
+  margin: 0 0 var(--gap);
+  padding: 1.4rem 1.7rem 1.7rem;
+  background: var(--paper);
+  border-radius: var(--round);
+  box-shadow: var(--shadow);
+}
+
+.md-content__inner::before {
+  display: none;
+}
+
+.md-typeset {
+  font-size: .775rem;
+}
+
+.md-typeset :is(h1, h2, h3, h4) {
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.032em;
+}
+
+.md-typeset h1 {
+  margin-bottom: .8rem;
+  font-size: 1.7rem;
+  font-weight: 500;
+  letter-spacing: -.05em;
+}
+
+.md-typeset h2 { font-size: 1.15rem; }
+.md-typeset h3 { font-size: .95rem; }
+
+.md-typeset .md-content__inner a,
+.md-content__inner a:not(.md-content__button, .headerlink) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.md-typeset pre > code {
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+}
+
+.md-typeset code {
+  border-radius: .3rem;
+}
+
+.md-typeset table:not([class]) {
+  border-color: var(--line);
+  border-radius: .7rem;
+}
+
+.md-typeset table:not([class]) th {
+  color: var(--muted);
+}
+
+.md-typeset img:not(.twemoji, .emojione) {
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+}
+
+.md-typeset .cards > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-typeset .cards > ul > li {
+  margin: 0;
+  padding: .9rem 1rem;
+  background: var(--canvas);
+  border-radius: .8rem;
+}
+
+/* On this page */
+.md-nav--secondary .md-nav__title {
+  color: var(--ink);
+  background: transparent;
+}
+
+.md-nav--secondary .md-nav__link {
+  color: var(--muted);
+}
+
+.md-nav--secondary .md-nav__link--active {
+  color: var(--accent);
+}
+
+/* Footer */
+.md-footer,
+.md-footer-meta {
+  background: transparent;
+  border: 0;
+}
+
+.md-footer__inner {
+  gap: var(--gap);
+  padding: .1rem 0 .3rem;
+}
+
+.md-footer__link {
+  margin-block: 0 .4rem;
+  background: var(--paper);
+  border-radius: var(--round);
+  box-shadow: var(--shadow);
+}
+
+.rail-foot {
+  display: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media screen and (max-width: 76.234375em) {
+  .md-main__inner {
+    gap: var(--gap);
+    margin-top: .4rem;
+  }
+
+  .md-main__inner,
+  .md-footer__inner {
+    padding-inline: .6rem;
+  }
+
+  .md-sidebar--primary {
+    background: var(--paper);
+    border-radius: var(--round);
+  }
+
+  .md-nav--primary {
+    margin-inline: .6rem;
+  }
+}
+
+@media screen and (max-width: 44.984375em) {
+  [dir] .md-main__inner > .md-content > .md-content__inner.md-typeset {
+    padding: 1.1rem .8rem 1.3rem;
+  }
+}
+
+@media screen and (min-width: 60em) {
+  .md-header__button.md-icon:is([for="__search"], [data-md-component="search-toggle"]) {
+    display: none;
+  }
+
+  .md-sidebar--secondary {
+    top: 3.4rem;
+    padding-top: 0;
+  }
+}
+
+/* Floating rail, once the theme stops using its drawer */
+@media screen and (min-width: 76.25em) {
+  .md-header,
+  .md-container {
+    padding-left: calc(var(--rail) + 2 * var(--gap));
+    padding-right: var(--gap);
+  }
+
+  .md-grid {
+    max-width: 62rem;
+    margin-inline: 0;
+  }
+
+  .md-header__inner {
+    padding-inline: 0;
+  }
+
+  .md-header__button.md-logo,
+  .md-header__button.md-icon:is([for="__drawer"], [data-md-component="drawer"]) {
+    display: none;
+  }
+
+  /* The rail already names the site. The page title still appears on scroll. */
+  .md-header__title:not(.md-header__title--active) .md-header__topic:first-child {
+    visibility: hidden;
+  }
+
+  .md-main__inner {
+    gap: var(--gap);
+    margin-top: .3rem;
+  }
+
+  .md-sidebar--primary {
+    position: fixed;
+    top: var(--gap) !important;
+    bottom: var(--gap);
+    left: var(--gap);
+    z-index: 5;
+    align-self: stretch;
+    width: var(--rail);
+    height: auto;
+    padding: .65rem;
+    background: color-mix(in srgb, var(--paper) 86%, transparent);
+    border-radius: var(--round);
+    box-shadow: var(--shadow);
+  }
+
+  .md-sidebar--primary .md-sidebar__scrollwrap {
+    height: 100% !important;
+  }
+
+  [dir="ltr"] .md-sidebar--primary .md-sidebar__inner {
+    padding-right: 0;
+  }
+
+  .md-nav--primary {
+    margin: 0;
+  }
+
+  .md-nav--primary > .md-nav__title[for="__drawer"] {
+    display: flex;
+    gap: .45rem;
+    align-items: center;
+    padding: .3rem .5rem .9rem;
+  }
+
+  .md-nav--primary > .md-nav__title .md-logo img {
+    display: block;
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .md-nav--primary .md-nav__item--section {
+    margin: .35rem 0 0;
+  }
+
+  .md-nav--primary .md-nav__item--section > label.md-nav__link {
+    padding-block: .2rem;
+    color: var(--muted);
+    font-size: .6rem;
+    font-weight: 600;
+  }
+}
+
+@media screen and (min-width: 76.25em) and (min-height: 50em) {
+  .md-sidebar--primary .md-sidebar__scrollwrap {
+    height: calc(100% - 5.6rem) !important;
+  }
+
+  .rail-foot {
+    position: fixed;
+    bottom: calc(var(--gap) + .8rem);
+    left: calc(var(--gap) + .85rem);
+    z-index: 6;
+    display: block;
+    width: calc(var(--rail) - 1.7rem);
+    color: var(--muted);
+    font-size: .6rem;
+    line-height: 1.4;
+  }
+
+  .rail-foot p {
+    margin: 0 0 .2rem;
+  }
+
+  .rail-foot a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

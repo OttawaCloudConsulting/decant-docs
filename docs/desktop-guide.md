@@ -1,3 +1,7 @@
+---
+icon: decant/guide
+---
+
 # Decant Desktop user guide
 
 Decant Desktop runs a local package gateway and web console in one app for macOS and Linux. When you point a package manager or container client at it, Decant caches downloads from public registries and checks each version against known vulnerability advisories and your policy rules before serving it.

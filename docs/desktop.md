@@ -1,3 +1,7 @@
+---
+icon: decant/laptop
+---
+
 # Decant for macOS
 
 Decant Desktop packages the local gateway and web console into one macOS app. Launching it opens straight to **Home** with local admin access and no sign-in. Keep the window open or minimized while installing packages, pulling images, or checking vulnerabilities—closing the window or quitting Decant stops the gateway.

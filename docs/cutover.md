@@ -1,3 +1,7 @@
+---
+icon: decant/switch
+---
+
 # Rehearse one repository switch and rollback
 
 Keep the previous route available. Use a disposable deployment and a separate client home for each attempt. A passing rehearsal does not authorize a production switch.
