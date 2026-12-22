@@ -1,3 +1,7 @@
+---
+icon: decant/bell
+---
+
 # Alert on stale data and policy incidents
 
 Keep `listen.debug` on loopback. The full `/debug/vars` response includes process details. Send only the alert name and status to a receiver.

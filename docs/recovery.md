@@ -1,3 +1,7 @@
+---
+icon: decant/database
+---
+
 # Restore a single Decant host
 
 Use [recovery.sh](https://github.com/OttawaCloudConsulting/decant-server/blob/main/scripts/slice-e2e/recovery.sh) as the service account on a local Linux filesystem with POSIX locks. The backup and restore commands need Bash and Python 3.11 or later with SQLite. These steps cover a host with a [provisioned Trivy database](registry.md#configure-the-gateway).

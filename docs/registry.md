@@ -1,3 +1,7 @@
+---
+icon: decant/layers
+---
+
 # Pull container images and Helm charts
 
 Decant serves read-only Open Container Initiative (OCI) registries on its gateway listener, the endpoint where package clients connect. Configure a separate repository ID for each upstream registry and ecosystem (`oci` for container images and `helm` for Helm charts). Decant's first Helm transport is OCI, and clients must specify a chart version on every pull.

@@ -1,3 +1,7 @@
+---
+icon: decant/terminal
+---
+
 # Decant for Linux
 
 Decant Desktop packages the local package gateway (a proxy that caches public packages and checks them against policy) and web console into one app window titled **Decant Desktop**. Launching it opens straight to **Home** with local admin access and no sign-in. Keep the window open or minimized while installing packages, pulling container images, or checking vulnerabilities—closing the window stops the gateway (same as on macOS; see [Decant for macOS](desktop.md)).

@@ -1,3 +1,7 @@
+---
+icon: decant/package
+---
+
 # Run the Decant image
 
 For a single Mac, see [Decant Desktop](desktop.md).
