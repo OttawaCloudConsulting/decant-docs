@@ -168,7 +168,7 @@ To stamp a version into the build, pass a version tag (`scripts/desktop/build-li
 scripts/desktop/build-linux.sh v0.15.0
 ```
 
-The script accepts the same version formats as `build-macos.sh`: `vMAJOR.MINOR.PATCH` with an optional prerelease label (such as `v0.15.0-rc.1`). With a version tag, the app reports that version; without one, it creates a development build and **Settings → Updates** offers every release (same rule as [Build from source](desktop.md#build-from-source)).
+The script accepts `vMAJOR.MINOR.PATCH` with an optional prerelease label (such as `v0.15.0-rc.1`). With a version tag, the app reports that version; without one, it creates a development build and **Settings → Updates** offers every release.
 
 The script builds inside a pinned Ubuntu 22.04 container and writes two files to `dist/`:
 
