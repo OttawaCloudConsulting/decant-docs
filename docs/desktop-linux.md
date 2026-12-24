@@ -34,6 +34,8 @@ Running the AppImage requires two things on the host:
 
 Download `Decant-Linux-x86_64.AppImage` and its checksum file `Decant-Linux-x86_64.AppImage.sha256` from the [GitHub Releases page](https://github.com/OttawaCloudConsulting/decant-server/releases). From the folder holding both files, verify the Secure Hash Algorithm 256 (SHA-256) checksum:
 
+![GitHub Releases Assets list highlighting Decant-Linux-x86_64.AppImage as the Linux AppImage and Decant-Linux-x86_64.AppImage.sha256 as its SHA-256 checksum](images/desktop-linux/releases-download.png)
+
 ```sh
 sha256sum -c Decant-Linux-x86_64.AppImage.sha256
 ```
@@ -76,6 +78,8 @@ Copy confirmations in the console also reference `Ctrl+V` and `Ctrl+C` instead o
 
 Open **Home → Local gateway** to copy a client Uniform Resource Locator (URL) or command. Decant listens on `127.0.0.1:4874` by default and uses the same client addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm; see the full table in [Try a pull](desktop.md#try-a-pull)).
 
+![Decant Desktop on Linux Home page showing the Local gateway Listening badge, advisory coverage statuses, the npm registry address with its Copy button, and Pulled packages and Audit trail in the left sidebar](images/desktop-linux/home-local-gateway.png)
+
 To test an npm pull in a temporary directory without changing your global settings:
 
 ```sh
@@ -99,6 +103,8 @@ Keep `/images/` in front of the Docker Hub path (`library/` for official images,
 
 Decant Desktop ships with the same two built-in coding agent skills as on macOS. Copy them from **Home → Coding agent** (and paste with `Ctrl+V`). See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, fix levels, and what the vulnerability skill checks and never does.
 
+![Decant Desktop on Linux Home page Coding agent panel highlighting Copy install skill, Copy vulnerability skill, Preview install skill, and Preview vulnerability skill](images/desktop-linux/coding-agent-skills.png)
+
 To read the bundled `SKILL.md` files from disk instead, unpack a copy of the AppImage using its `--appimage-extract` runtime option:
 
 ```sh
@@ -115,6 +121,8 @@ As on macOS, those bundled files contain the default port `4874`. If you run Dec
 ## Updates
 
 **Settings** (the app's settings screen) includes the **Updates** panel, which checks GitHub Releases, displays update states, enforces checksum rules, and handles timing the same way as on macOS. See [Updates](desktop.md#updates) ([Check for updates](desktop.md#check-for-updates) and [Download and install](desktop.md#download-and-install)) for shared behavior.
+
+![Decant Desktop on Linux Settings Updates panel showing Current version 0.22.0, Latest version 0.22.3, Version 0.22.3 is available., and the Download and Release notes controls](images/desktop-linux/settings-updates.png)
 
 Linux differences:
 
@@ -147,6 +155,8 @@ Decant follows the XDG Base Directory conventions:
 The window's web view (WebKitGTK) also keeps its own cache files under `$XDG_CACHE_HOME/decant` (default `~/.cache/decant`). To start over with a clean state, quit Decant and delete both `$XDG_DATA_HOME/decant` and `$XDG_CACHE_HOME/decant`.
 
 To inspect cache size or clear cached packages and image layers without deleting your rules, settings, or audit history, use **Settings → Local cache** (see [Purge cache](desktop.md#purge-cache)).
+
+![Decant Desktop on Linux Settings Local cache panel below Updates, highlighting the Reload button, Size on disk showing Less than 0.1 MB, and the Purge cache button](images/desktop-linux/settings-local-cache.png)
 
 The AppImage carries Decant's licence and third-party notice files in `usr/share/doc/decant` (unpack with `--appimage-extract` to read them).
 
