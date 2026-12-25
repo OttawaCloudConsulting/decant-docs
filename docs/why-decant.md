@@ -21,7 +21,7 @@ By default, Decant blocks malware before any rule or threshold, blocks findings 
 
 ## A worked example
 
-In the [desktop user guide](desktop-guide.md), an npm project pins `aws-cdk-lib` 2.232.1. Decant refuses it with `severity_high`. A check of the lockfile covers 423 versions and marks 10 as blocked: 2 critical and 8 high. Moving `aws-cdk-lib` to 2.260.0 and running `npm update` through Decant clears all but two blocked versions, both bundled inside `aws-cdk-lib`. Moving to 2.279.0 clears those, and the check shows 0 critical and 0 high.
+In the [desktop user guide](desktop-guide.md), an npm project pins `aws-cdk-lib` 2.232.1. Decant refuses it with `severity_high`. A check of the lockfile covers 423 versions and marks 10 as blocked: 2 critical and 8 high. Moving `aws-cdk-lib` to 2.260.0 and running `npm update` through Decant clears those 10, but a second check finds two other blocked versions, both bundled inside `aws-cdk-lib`. Moving to 2.279.0 clears them, and the check shows 0 critical and 0 high.
 
 ## Where it runs
 
