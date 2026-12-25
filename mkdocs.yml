@@ -36,6 +36,8 @@ validation:
   anchors: warn
 nav:
   - Start here: index.md
+  - Why Decant: why-decant.md
+  - FAQ and comparisons: faq.md
   - Installation:
       - macOS desktop: desktop.md
       - Linux desktop: desktop-linux.md
