@@ -34,7 +34,7 @@ A cooldown proxy holds back versions published within a set number of days, on t
 
 ## How is Decant different from a commercial package firewall?
 
-You run Decant yourself, as a desktop app or a single-host container. Its policy decisions use public data from OSV and the Trivy database. The console also shows a watchlist from the CISA Known Exploited Vulnerabilities catalog, which does not affect enforcement. Commercial products differ in hosting, detection data and support. Compare them against your own requirements.
+You run Decant yourself, as a desktop app or a single-host container. Its policy decisions combine your rules with public data from OSV and the Trivy database. The console also shows a watchlist from the CISA Known Exploited Vulnerabilities catalog, which does not affect enforcement. Commercial products differ in hosting, detection data and support. Compare them against your own requirements.
 
 ## Is Decant free?
 

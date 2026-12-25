@@ -14,14 +14,14 @@ By default, Decant blocks malware before any rule or threshold, blocks findings 
 
 ## What you can see
 
-- A refusal from Decant names the package, the version, the reason and a request ID, though some clients do not show the ID. Blocked versions can also be left out of package metadata, so a client may report that no matching version exists. **Request lookup** shows the advisories behind a refusal and any fixed versions, and can find recent refusals without the ID.
+- A refused npm download names the package, the version, the reason and a request ID, though some clients do not show the ID. Blocked versions can also be left out of package metadata, so a client may report that no matching version exists. **Request lookup** shows the advisories behind a refusal and any fixed versions, and can find recent refusals without the ID.
 - **Check a file** evaluates an npm `package-lock.json`, a pinned pip `requirements.txt` or a CycloneDX JSON SBOM without downloading packages.
 - **Pulled packages** re-evaluates versions pulled in the last 30 days against current advisories, so a version that was clean when pulled shows up if a finding is published later.
 - **Rules** can dry-run a proposed change against versions pulled in the last 30 days before it applies.
 
 ## A worked example
 
-In the [desktop user guide](desktop-guide.md), an npm project pins `aws-cdk-lib` 2.232.1. Decant refuses it with `severity_high`. A check of the lockfile covers 423 versions and blocks 10: 2 critical and 8 high. Running `npm update` through Decant refreshes the transitive dependencies and clears most of them. Moving `aws-cdk-lib` to 2.279.0 clears the rest, and the check shows 0 critical and 0 high.
+In the [desktop user guide](desktop-guide.md), an npm project pins `aws-cdk-lib` 2.232.1. Decant refuses it with `severity_high`. A check of the lockfile covers 423 versions and marks 10 as blocked: 2 critical and 8 high. Moving `aws-cdk-lib` to 2.260.0 and running `npm update` through Decant clears all but two blocked versions, both bundled inside `aws-cdk-lib`. Moving to 2.279.0 clears those, and the check shows 0 critical and 0 high.
 
 ## Where it runs
 
@@ -36,7 +36,7 @@ Decant Desktop includes two skills you can paste into a coding agent. One routes
 
 ## Licence
 
-Decant is free software under the GNU AGPL 3.0 or later.
+Decant is free software under AGPL-3.0-or-later. See [LICENSE](https://github.com/OttawaCloudConsulting/decant-server/blob/main/LICENSE).
 
 ## Limits to know before you rely on it
 
