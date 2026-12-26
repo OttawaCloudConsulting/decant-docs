@@ -1,0 +1,103 @@
+---
+icon: decant/guide
+---
+
+# Data sources, credit and your responsibilities
+
+Decant is free software licensed under the GNU Affero General Public License, version 3 or any later version (`AGPL-3.0-or-later`).
+
+When you run Decant—as a shared container service or through Decant Desktop—it reads outside vulnerability data and caches packages from the upstream registries you configure. None of that vulnerability data is included in Decant's source code or container image. You download or provide it when you operate Decant, and it stays under its original terms.
+
+This page explains which outside data Decant uses, how Decant credits advisory sources, and what responsibilities rest with you as the operator. It is not legal advice.
+
+## Advisory data sources
+
+Decant reads vulnerability advisory data from three sources, and only these three:
+
+| Source | How Decant gets it | Update schedule | Used for |
+|---|---|---|---|
+| Open Source Vulnerabilities (OSV) | Downloaded from `https://osv-vulnerabilities.storage.googleapis.com` by default (`osv.base_url`) | Every 10 minutes by default (`osv.poll_interval`) | npm, Python Package Index (PyPI), Maven, and NuGet policy checks and console views |
+| United States Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) catalog | Fetched on demand from `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` | Cached in memory for 1 hour; retries failures after 5 minutes | Console **Home** watchlist only (does not affect policy enforcement) |
+| Trivy vulnerability database | Read from a local cache directory you provide; Decant does not download it | Managed by you | Container image vulnerability scans |
+
+### Open Source Vulnerabilities (OSV)
+
+Decant syncs OSV exports for four ecosystems: npm, PyPI, Maven, and NuGet. By default, it downloads them from `https://osv-vulnerabilities.storage.googleapis.com` every 10 minutes. On the server, you can change the base address with `osv.base_url` and the sync interval with `osv.poll_interval` (for example, `"10m"`). See [Harden a Decant deployment](hardening.md#use-https-for-all-upstreams-and-advisory-feeds) for Hypertext Transfer Protocol Secure (HTTPS) transport guidance.
+
+Each OSV record keeps the terms of the upstream database named by its identifier prefix. OSV publishes the full list of upstream sources and their licences at [osv.dev data sources](https://google.github.io/osv.dev/data/). Decant recognizes these OSV prefixes, using Creative Commons Attribution 4.0 (`CC-BY-4.0`), Apache License, Version 2.0 (`Apache-2.0`), and Creative Commons Zero 1.0 (`CC0-1.0`) licences as recorded for each database:
+
+| Prefix | Source database | Licence |
+|---|---|---|
+| `GHSA-` | [GitHub Advisory Database](https://github.com/advisories) | `CC-BY-4.0` |
+| `MAL-` | [Open Source Security Foundation (OpenSSF) Malicious Packages](https://github.com/ossf/malicious-packages) | `Apache-2.0` |
+| `PYSEC-` | [Python Packaging Authority (PyPA) Advisory Database](https://github.com/pypa/advisory-database) | `CC-BY-4.0` |
+| `OSV-` | [OSS-Fuzz vulnerabilities](https://github.com/google/oss-fuzz-vulns) | `CC-BY-4.0` |
+| `GRADLE-` | [Gradle Advisory Database](https://github.com/gradle/advisory-database) | `Apache-2.0` |
+| `GSD-` | [Global Security Database](https://github.com/cloudsecurityalliance/gsd-database) | `CC0-1.0` |
+| `EEF-` | [Erlang Ecosystem Foundation CNA](https://cna.erlef.org/) (Common Vulnerabilities and Exposures (CVE) Numbering Authority) | `CC-BY-4.0` |
+
+### CISA Known Exploited Vulnerabilities (KEV) catalog
+
+When someone views the **Home** watchlist in the web console, Decant fetches the public CISA KEV catalog on demand from `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json`. Decant caches the catalog in memory for 1 hour and retries failed fetches after 5 minutes. During an outage, Decant continues showing the last successful copy, labelled as stale, for up to 24 hours.
+
+This feed is informational only: it does not affect policy enforcement, and your package names and pull history stay inside Decant.
+
+The KEV catalog is published under `CC0-1.0` with CISA's [licence preamble](https://github.com/cisagov/kev-data/blob/develop/LICENSE): using the data does not grant permission to use the CISA logo or the United States Department of Homeland Security (DHS) seal, does not mean CISA or DHS endorses Decant, and external pages linked from the catalog keep their own terms.
+
+### Trivy vulnerability database
+
+For container image scans, Decant does not download the Trivy vulnerability database. Instead, it runs Trivy with `--skip-db-update` against a database cache directory that you provision and keep current—for example:
+
+```sh
+trivy image --cache-dir /var/lib/decant/trivy --download-db-only
+```
+
+See [Provision Trivy for image scanning](registry.md#provision-trivy-for-image-scanning) for how to set up and update the cache.
+
+Each Trivy finding keeps the terms of the upstream data source that Trivy names for it. The list of Trivy sources Decant recognizes and their recorded licences lives in [`internal/findings/credit.go`](https://github.com/OttawaCloudConsulting/decant-server/blob/main/internal/findings/credit.go). Terms vary across feeds: several sources have no stated licence, `alpine` (Alpine Secdb) is under Creative Commons Attribution-ShareAlike 4.0 (`CC-BY-SA-4.0`), and some sources (`minimos`, `wolfi`, and `chainguard`) use Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 (`CC-BY-NC-ND-4.0`), with `wolfi` and `chainguard` also naming the Chainguard License for Commercial Scanners. Review the terms of every feed contained in your Trivy database before using it.
+
+### Other network connections
+
+In addition to advisory feeds, Decant contacts the upstream package and container registries you configure (or the five public registries in Decant Desktop) to fetch requested artifacts and metadata. Decant Desktop also contacts GitHub when checking for or downloading app updates; see [Storage and data sources](desktop.md#storage-and-data-sources) for macOS and [Local access and data sources](desktop-linux.md#local-access-and-data-sources) for Linux.
+
+## How Decant credits advisory sources
+
+Decant stores only a few fields from each advisory record, such as its identifier, summary, and severity. Whenever Decant displays an OSV record or a Trivy finding—in the web console, in Application Programming Interface (API) and policy decision JavaScript Object Notation (JSON), and in the `npm audit` response—it includes a credit naming the source, its Uniform Resource Locator (URL), its licence, and the fact that the record is a modified excerpt:
+
+```text
+<source name> (<source URL>) via <OSV or Trivy>, <licence>, shown as a modified excerpt
+```
+
+For example, a record from the PyPA Advisory Database appears as:
+
+```text
+PyPA Advisory Database (https://github.com/pypa/advisory-database) via OSV, CC-BY-4.0, shown as a modified excerpt
+```
+
+If an advisory comes from an OSV prefix or Trivy source not listed in Decant's credit table, Decant marks the licence as unknown—showing `Unrecorded source (https://osv.dev/) via OSV, licence unknown, shown as a modified excerpt` for an unrecognized OSV prefix, or the source name and URL reported by Trivy (falling back to `Unrecorded source`) with `licence unknown` for an unrecognized Trivy source.
+
+In `npm audit` responses, Decant also appends `(source: <credit>)` to each advisory title so the credit appears in `npm audit`'s plain-text report, which shows only the title and URL rather than the separate `source` field.
+
+The web console also displays links to project and licence information:
+
+- The server sign-in page links to OSV, the National Vulnerability Database (NVD), CVE, Decant's source code, and the `AGPL-3.0`, `MIT`, `Apache-2.0`, and `CC-BY-4.0` licences.
+- Signed-in console pages (and Decant Desktop) include a footer with the copyright notice, a no-warranty statement, and links to Decant's source code, the `AGPL-3.0` licence, third-party notices (`THIRD_PARTY_NOTICES.md`), and the `CC-BY-4.0` licence. Decant Desktop also includes a link to the user guide.
+
+### Keeping credits intact
+
+If you copy, export, or republish advisory text from Decant—for example, when sharing reports, filing tickets, or feeding findings into another tool—keep the source name, source URL, licence, and modified-excerpt notice with the excerpt so attribution stays intact.
+
+## Cached packages and redistribution
+
+Packages, container images, and Helm charts that Decant caches and serves keep their own licences. Decant does not alter or relicense them.
+
+When you run Decant and serve cached artifacts to other people, teams, or build machines, **you**—not the Decant project—are the party redistributing those packages. Before serving cached packages to other consumers, check the upstream registry terms and permissions for every registry you configure (such as npm, PyPI, Maven Central, NuGet, Docker Hub, or private registries) as well as the licences of the packages themselves.
+
+## Trademarks and non-affiliation
+
+Trivy, npm, PyPI, Maven, NuGet, Docker, Helm, and other product and service names mentioned in Decant and in this documentation are the trademarks of their respective owners. They are used only to identify compatible software and services. Their owners do not sponsor, affiliate with, or endorse Decant or this documentation.
+
+## Full notices and licence files
+
+- **Repository notices:** [`THIRD_PARTY_NOTICES.md`](https://github.com/OttawaCloudConsulting/decant-server/blob/main/THIRD_PARTY_NOTICES.md) lists all third-party source code, libraries, test data, and notices included in the repository and container image, along with where to obtain upstream source code.
+- **Container image licences:** The Linux container image carries the `AGPL-3.0-or-later` licence and the licence and notice files for everything shipped in the image under `/usr/share/licenses/`. See [Run the Decant image](container.md#run-the-decant-image) for details.
