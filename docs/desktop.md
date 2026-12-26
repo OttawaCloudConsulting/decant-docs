@@ -234,7 +234,7 @@ Open **Settings** to see the **Updates** panel above **Local cache** (this panel
 
 Decant reuses a successful check result that is less than one hour old; choose **Check again** to ask GitHub right away. A failed check never starts or resets that one-hour window. If there is no successful result from the last hour, opening **Settings** queries GitHub again; if one still exists, opening **Settings** keeps the current status without contacting GitHub until the hour expires, while **Check again** always queries immediately. Decant never downloads or installs an update until you select the button.
 
-Only standard releases are offered: drafts, prereleases, and tags that do not match `vMAJOR.MINOR.PATCH` are ignored. A release missing either `Decant-macOS.zip` or `Decant-macOS.zip.sha256` reports `Could not check for updates: release vX has no Decant-macOS.zip` (where `vX` is the release tag). Because the check runs without authentication, it fails if the repository's releases are not public (returning HTTP 404 today).
+Only standard releases are offered: drafts, prereleases, and tags that do not match `vMAJOR.MINOR.PATCH` are ignored. A release missing either `Decant-macOS.zip` or `Decant-macOS.zip.sha256` reports `Could not check for updates: release vX has no Decant-macOS.zip` (where `vX` is the release tag). Because the check runs without authentication, it requires public releases and fails if the repository's releases are not public.
 
 ![Settings Updates panel showing Current version 0.20.0, Latest version 0.22.3, Version 0.22.3 is available., and the Download and Release notes controls](images/desktop/settings-updates.png)
 

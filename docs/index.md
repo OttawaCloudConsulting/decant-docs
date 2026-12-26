@@ -12,7 +12,7 @@ Decant sits between package clients and their upstream registries. It caches art
 
 - **One Mac** — [Download Decant Desktop](desktop.md), open the app, and try an npm pull without changing your global settings.
 - **One Linux workstation** — [Download Decant for Linux](desktop-linux.md), run the single-file AppImage on `x86_64` (64-bit Intel or AMD) Linux, and try an npm pull without changing your global settings.
-- **Shared service** — [Run the Linux container](container.md), mount persistent storage and create the first administrator. The image currently requires registry access.
+- **Shared service** — [Run the Linux container](container.md), mount persistent storage and create the first administrator. The public image pulls without logging in.
 - **Docker and Helm** — [Configure the registry](registry.md), provision the scanning database and test a pull.
 
 </div>
@@ -28,4 +28,4 @@ Run commands that use `scripts/` from the root of the [application checkout](htt
 
 ## Data sources
 
-Decant downloads advisory data from OSV and uses the Trivy database for image scans. The console can also fetch the CISA Known Exploited Vulnerabilities catalog. Review the terms of the enabled sources and the [third-party notices](https://github.com/OttawaCloudConsulting/decant-server/blob/main/THIRD_PARTY_NOTICES.md). Cached packages retain their own licences. Check upstream registry terms and permissions before serving them to other consumers.
+Decant uses vulnerability data from Open Source Vulnerabilities (OSV), the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities catalog, and a Trivy database you provide. See [Data sources, credit and your responsibilities](data-and-notices.md) for source terms, how Decant credits advisories, and what to check before serving cached packages to others.
