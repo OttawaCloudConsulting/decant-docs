@@ -4,38 +4,38 @@ icon: decant/guide
 
 # Decant Desktop user guide
 
-Decant Desktop runs a local package gateway and web console in one app for macOS and Linux. When you point a package manager or container client at it, Decant caches downloads from public registries and checks each version against known vulnerability advisories and your policy rules before serving it.
+Decant Desktop packages a local package gateway and web console into one application for macOS and Linux. When a package manager or container client pulls through Decant, the gateway caches downloads from public registries and checks each version against vulnerability advisories and your policy rules before serving it.
 
-A vulnerability advisory is a published report describing a known security flaw in specific versions of a package, its severity (such as low, medium, high, or critical), and usually the version that fixes it. Decant downloads package advisories from the Open Source Vulnerabilities (OSV) database (`osv.dev`) and tracks actively exploited flaws from the United States Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) catalog.
+A vulnerability advisory is a published report describing a known security flaw in specific versions of a package, its severity (such as low, medium, high, or critical), and usually a version that fixes the flaw. Decant fetches package advisories from the Open Source Vulnerabilities (OSV) database (`osv.dev`) and tracks actively exploited flaws from the United States Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) catalog.
 
-Decant Desktop proxies five public sources: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub. This guide applies to both macOS and Linux (the screenshots come from macOS, and keyboard shortcuts differ on Linux—see [Keyboard shortcuts](desktop-linux.md#keyboard-shortcuts)). If you have not installed the app yet, start with [Decant for macOS](desktop.md#install) or [Decant for Linux](desktop-linux.md#install-and-run). For server-only features such as Helm, private upstreams, user accounts, tokens, and approval queues, see [Storage and data sources](desktop.md#storage-and-data-sources).
+Decant Desktop proxies five public registries: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub. This guide covers both macOS and Linux. The screenshots come from macOS, and Linux uses different keyboard shortcuts (see [Keyboard shortcuts](desktop-linux.md#keyboard-shortcuts)). If you have not installed the app yet, follow [Decant for macOS](desktop.md#install) or [Decant for Linux](desktop-linux.md#install-and-run). Decant Desktop shares its web console with Decant server, so this guide notes where server-only concepts such as user roles or Helm charts affect console controls; for the full split between Desktop and server features (Helm, private upstreams, user accounts, tokens, and approval queues), see [Storage and data sources](desktop.md#storage-and-data-sources).
 
-This guide has two parts:
+This guide is organized in two parts:
 
 - **Part 1** walks through routing package pulls through Decant Desktop and responding when Decant blocks a package.
-- **Part 2** walks through every page of the app in sidebar order.
+- **Part 2** walks through every page of the console in sidebar order, including how to use the **Add Rule** shortcut from **Request lookup**, **Pulled packages**, and **Check a file** to draft and dry-run policy rules.
 
-## Part 1: Proxy pulls and respond to vulnerabilities
+## Part 1: Route package pulls and respond to blocked packages
 
 ### Start Decant and check advisory coverage
 
-Open `Decant.app`. It opens straight to **Home** with local administrator access and no sign-in. Keep the window open or minimized while installing packages, pulling container images, or checking vulnerabilities—closing the window or quitting Decant stops the gateway.
+Launch Decant Desktop (open `Decant.app` on macOS, or run the Linux AppImage). The app opens straight to **Home** as a local administrator with no sign-in. Keep the window open or minimized whenever you install packages, pull container images, or check vulnerabilities—closing the window or quitting Decant stops the gateway.
 
-On first launch, Decant downloads advisory feeds in the background. Look at the **Local gateway** panel on **Home**: an ecosystem shows `Advisories unavailable` while its feed syncs, then changes to `Advisories complete`. Select the refresh icon in the top bar (`Choose Refresh to check advisory coverage.`) to check again. **Docker Hub example** shows `Scans require Trivy` unless you set up Trivy separately, because Trivy and its vulnerability database are optional and not bundled (see [Docker Hub](desktop.md#docker-hub) and [Provision Trivy for image scanning](registry.md#provision-trivy-for-image-scanning)).
+The first time Decant starts, it downloads advisory feeds in the background. Watch the **Local gateway** panel on **Home**: each package ecosystem displays `Advisories unavailable` until its feed finishes syncing, then switches to `Advisories complete`. Select the refresh icon in the top bar (`Choose Refresh to check advisory coverage.`) to check again. **Docker Hub example** displays `Scans require Trivy` unless you install and configure Trivy yourself, because Trivy and its vulnerability database are optional and not bundled with Decant Desktop (see [Docker Hub](desktop.md#docker-hub) and [Provision Trivy for image scanning](registry.md#provision-trivy-for-image-scanning)).
 
 ![Decant Desktop Home page showing the Coding agent panel, Local gateway addresses with advisory coverage status, and the Security watchlist](images/desktop-guide/home.png)
 
-Out of the box, Decant applies a baseline policy in this order:
+By default, Decant evaluates every requested version against a baseline policy in three steps:
 
-1. **Hard-block classes:** **Malware** is blocked before any rule or threshold is checked (**Vulnerability** is unchecked by default).
-2. **Rules:** custom rules you add on **Rules** run next.
-3. **Severity thresholds:** by default, Decant blocks at **High** (refusing `high` and `critical` findings) and warns at **Medium** (allowing `medium` findings while logging a warning) for every ecosystem.
+1. **Hard-block classes:** **Malware** is blocked before any custom rule or severity threshold runs (**Vulnerability** is unchecked by default).
+2. **Rules:** custom allow, block, and hard-block rules configured on **Rules** run next.
+3. **Severity thresholds:** every ecosystem blocks at **High** (refusing `high` and `critical` findings) and warns at **Medium** (allowing `medium` findings while logging a warning).
 
-When advisory or scan data is incomplete (for example, missing or stale), any known reason to block—a hard-block class, a block rule, or a finding at or above the block threshold—still refuses the download. If nothing already blocks the version, the default failure mode (`Fail open (serve)`) lets the download through and records the gap.
+If advisory or scan data is incomplete—for instance, missing or stale—any known block reason still refuses the download, including a hard-block class, a block rule, or a finding at or above the block threshold. If nothing already blocks the version, the default failure mode (`Fail open (serve)`) lets the download proceed and records the coverage gap.
 
-### Point a package manager at Decant
+### Connect your package managers
 
-Decant's gateway listens only on your computer's loopback address (`127.0.0.1:4874`). Any local process on your computer can pull through it without signing in, and Decant never edits your package manager configuration. Copy the Uniform Resource Locator (URL) or pull command for your client from **Home → Local gateway**, or use these defaults:
+Decant's gateway listens only on your computer's loopback address (`127.0.0.1:4874`). Any local process on your machine can pull through it without signing in, and Decant never modifies your package manager configuration files. Copy the Uniform Resource Locator (URL) or pull command for each client from **Home → Local gateway**, or use these default addresses:
 
 | Client setting | Default value |
 |---|---|
@@ -45,283 +45,366 @@ Decant's gateway listens only on your computer's loopback address (`127.0.0.1:48
 | Maven mirror URL | `http://127.0.0.1:4874/maven/` |
 | NuGet package source | `http://127.0.0.1:4874/nuget/v3/index.json` |
 
-- For **NuGet**, set `allowInsecureConnections="true"` on this local package source.
-- For **Docker**, keep `/images/` in front of the Docker Hub path; if you use Colima, see [Using Colima](desktop.md#using-colima) to forward the loopback port.
-- To run Decant on another port or see where Decant stores local data, see [Try a pull](desktop.md#try-a-pull) and [Local access and storage](desktop.md#local-access-and-storage).
+Keep two client-specific settings in mind:
 
-The safest way to try Decant with npm is on a single command, leaving your global configuration untouched:
+- **NuGet:** set `allowInsecureConnections="true"` on this local package source.
+- **Docker:** keep `/images/` ahead of the Docker Hub image path. If you run Docker through Colima, forward the loopback port as described in [Using Colima](desktop.md#using-colima).
+
+To run Decant on a different port or see where local data is stored, read [Try a pull](desktop.md#try-a-pull) and [Local access and storage](desktop.md#local-access-and-storage).
+
+To try Decant with npm without touching global settings, pass `--registry` on one command:
 
 ```sh
 npm ci --registry=http://127.0.0.1:4874/npm/
 ```
 
-To use Decant for every npm command in one project without changing global settings, add `registry=http://127.0.0.1:4874/npm/` to an `.npmrc` file in that project (standard npm behavior; Decant does not create or modify it).
+To route every npm command inside a single project through Decant while leaving your global configuration alone, add `registry=http://127.0.0.1:4874/npm/` to a project-level `.npmrc` file. That uses standard npm behavior; Decant neither creates nor edits `.npmrc`.
 
 ### Read a blocked download
 
-The walkthrough below uses `cdk-zabbix`, an example Amazon Web Services (AWS) Cloud Development Kit (CDK) TypeScript project that deploys Zabbix monitoring on AWS. Its `package.json` pins `"aws-cdk-lib": "2.232.1"`. Your own project, package names, request IDs, rule IDs, counts, and dates will differ from the examples and screenshots here.
+The walkthrough below uses `cdk-zabbix`, an Amazon Web Services (AWS) Cloud Development Kit (CDK) TypeScript project that deploys Zabbix monitoring on AWS. Its `package.json` pins `"aws-cdk-lib": "2.232.1"`. Your own projects, package names, request IDs, rule IDs, counts, and dates will differ from the examples and screenshots here.
 
-Running `npm ci --registry=http://127.0.0.1:4874/npm/` in `cdk-zabbix` stops with a Hypertext Transfer Protocol (HTTP) 403 error:
+Running `npm ci --registry=http://127.0.0.1:4874/npm/` in `cdk-zabbix` fails with a Hypertext Transfer Protocol (HTTP) 403 response:
 
 ```text
 npm error code E403
 npm error 403 403 Forbidden - GET http://127.0.0.1:4874/npm/aws-cdk-lib/-/aws-cdk-lib-2.232.1.tgz - decant refused aws-cdk-lib@2.232.1 (severity_high), request ID 01a28509c35e7efd93d8ae9ad10f47cd
 ```
 
-That error tells you what was blocked, why, and where to look it up:
+That error gives you three pieces of information:
 
 - **Package and version:** `aws-cdk-lib@2.232.1`
-- **Reason:** `severity_high` (blocked because a finding reached the `High` threshold)
-- **Request ID:** `01a28509c35e7efd93d8ae9ad10f47cd` — the identifier Decant attaches to the refusal in both the client error and **Audit trail**
+- **Reason:** `severity_high`, meaning a finding reached the `High` block threshold
+- **Request ID:** `01a28509c35e7efd93d8ae9ad10f47cd`, which links the client error to the matching record in **Audit trail**
 
-To inspect the full reason, paste the request ID into the **Request ID** box in the top bar (or on **Request lookup**) and choose **Inspect**.
+Paste the request ID into the **Request ID** box in the top bar (or open **Request lookup** directly) and select **Inspect** to see the full explanation.
 
 ![Request lookup showing the refusal for aws-cdk-lib 2.232.1, comparing At request time with Current decision and listing three GitHub Security Advisory findings](images/desktop-guide/request-blocked.png)
 
-Here is how to read the result:
+Here is what each part of the result tells you:
 
-- **Summary card:** confirms `aws-cdk-lib 2.232.1`, event `artifact_refused`, consumer `anonymous` (local pulls use no account), and repository `npm`.
-- **At request time vs. Current decision:** `block · baseline` means Decant's default severity thresholds blocked the package, not a custom rule. If policy or advisory data changed after the original pull, a yellow banner (`The policy or advisories changed since this request.`) appears so you can see both what Decant decided then and what it would decide now.
-- **Advisories:** each finding shows its severity, a GitHub Security Advisory (GHSA) identifier (`GHSA-…`) linked to its full record on `osv.dev`, a summary, and a **Fixed in** version:
+- **Summary panel:** confirms `aws-cdk-lib 2.232.1`, event `artifact_refused`, consumer `anonymous` (local Desktop pulls use no account), and repository `npm`.
+- **At request time vs. Current decision:** `block · baseline` indicates that Decant's default severity thresholds—not a custom rule—refused the download. If policy or advisories changed after the request happened, a yellow banner (`The policy or advisories changed since this request.`) appears so you can compare the historical decision with what Decant would decide right now.
+- **Advisories:** lists each finding with its severity, a GitHub Security Advisory (GHSA) identifier (`GHSA-…`) linking to the full record on `osv.dev`, a short summary, and a **Fixed in** version:
     - `low` `GHSA-464c-974j-9xm6` — "AWS CDK CodeBuild S3 Log Encryption Boolean Inversion" — Fixed in `2.253.0`
     - `high` `GHSA-999r-qq7v-r334` — "aws-cdk-lib: OS Command Injection in NodejsFunction Bundling" — Fixed in `2.246.0`
     - `high` `GHSA-vcrf-j523-4mrf` — "aws-cdk-lib: OS Command Injection in NodejsFunction Docker Bundling" — Fixed in `2.260.0`
 
-Read the advisory summaries to gauge potential impact in your project. `cdk-zabbix` uses `NodejsFunction` (for example in `lib/zabbix/admin-password-stack.ts` and `configuration-stack.ts`), which makes both high-severity advisories relevant and worth investigating—though using `NodejsFunction` alone does not confirm that the exploit conditions are met.
+Read the advisory summaries against your own codebase to judge impact. Because `cdk-zabbix` uses `NodejsFunction` (for example in `lib/zabbix/admin-password-stack.ts` and `configuration-stack.ts`), both high-severity advisories are relevant and worth investigating—even though using `NodejsFunction` by itself does not prove that the exploit conditions apply.
 
-### Check the whole project first
+### Check every dependency in the project up front
 
-Package managers such as `npm` stop at the first refused download. Fixing or allowing one package at a time hides everything else that will fail later in the same install.
+Package managers such as `npm` abort on the first refused download. Fixing or allowing one package at a time hides every other version that would fail later in the same install.
 
-To see every finding in a lockfile or software bill of materials (SBOM) up front, open **Check a file** (titled **Check a lockfile or SBOM**). Choose the file format—`npm package-lock.json`, `pip requirements.txt (== pins)`, or a CycloneDX JavaScript Object Notation (JSON) SBOM (`CycloneDX JSON SBOM`)—select your file (up to 8 mebibytes (MiB), sent as it is), and choose **Check file**. Decant evaluates every entry as it would for your next install, without downloading packages, recording audit events, or keeping the file.
+To inspect every dependency in a lockfile or software bill of materials (SBOM) at once, open **Check a file** (headed **Check a lockfile or SBOM**). Pick the format—`npm package-lock.json`, `pip requirements.txt (== pins)`, or a CycloneDX JavaScript Object Notation (JSON) SBOM (`CycloneDX JSON SBOM`)—choose your file (up to `8` mebibytes (MiB), sent as it is), and select **Check file**. Decant evaluates every entry just as it would for your next install without downloading packages, writing audit events, or retaining the file.
 
-Uploading `package-lock.json` from `cdk-zabbix` shows the entire picture at once:
+Checking `package-lock.json` from `cdk-zabbix` reveals all findings in one pass:
 
 ![Check a file results for the original cdk-zabbix package-lock.json showing 423 versions by highest severity: 2 critical, 8 high, 7 medium, 1 low, 0 unrated, and 405 none](images/desktop-guide/check-before.png)
 
-Out of `423` versions by highest severity, the lockfile has `2` critical, `8` high, `7` medium, `1` low, `0` unrated, and `405` clean (`none`) versions:
+Across `423` versions grouped by highest severity, the lockfile contains `2` critical, `8` high, `7` medium, `1` low, `0` unrated, and `405` clean (`none`) versions:
 
-- **Blocked (decision `block`) — 10 versions:** `cross-spawn` `7.0.6` and `handlebars` `4.7.8` (critical), plus `aws-cdk-lib` `2.232.1`, `brace-expansion` `1.1.12`, `browserslist` `4.28.1`, `fast-uri` `3.1.0`, `fast-xml-parser` `5.3.6`, `js-yaml` `3.14.2`, `minimatch` `3.1.2`, and `picomatch` `2.3.1` (high).
-- **Warned (decision `warn`) — 7 versions:** medium findings, which Decant still serves under the default policy.
+- **Blocked (decision `block`) — 10 versions:** `cross-spawn` `7.0.6` and `handlebars` `4.7.8` (critical), along with `aws-cdk-lib` `2.232.1`, `brace-expansion` `1.1.12`, `browserslist` `4.28.1`, `fast-uri` `3.1.0`, `fast-xml-parser` `5.3.6`, `js-yaml` `3.14.2`, `minimatch` `3.1.2`, and `picomatch` `2.3.1` (high).
+- **Warned (decision `warn`) — 7 versions:** medium findings that Decant still serves under the default policy.
 
-### Choose how to react
+### Pick the right response
 
-Once you can see every blocked version and its **Fixed in** versions, decide which path fits:
+With the full list of blocked packages and **Fixed in** versions in front of you, choose the response that fits the situation:
 
-- **Upgrade to fixed versions (recommended):** treat **Fixed in** values as candidates to test, not guarantees. A newer version can still be affected—fixes can be branch-specific or regress in a later release, or a newer release can carry other vulnerable dependencies. Confirm any version you pick through Decant before relying on it: run **Check a file** on the updated lockfile, or test a specific candidate beforehand under **Request lookup → Look up a package version** (see [Request lookup](#request-lookup)).
-- **Add a temporary allow rule:** use this only when no fixed version exists yet or you need time to test an upgrade. Scope the rule to the exact version, write a clear reason, set an expiry date, and delete the rule after you upgrade. Allow rules apply to every client on this Mac (**Applies to: Everyone**).
-- **Never try to allow malware:** **Malware** is a hard-block class by default, so Decant blocks it before checking rules. If you see a malware finding, remove the package and rotate every secret your environment can reach, because installed package code may already have run (see [Fix levels](desktop.md#fix-levels)).
-- **Do not weaken Settings for one project:** changes on **Settings** (thresholds, failure mode, or report-only mode) apply to every request immediately and have no dry-run preview. Use **Rules** for a narrow, previewed exception instead.
+- **Upgrade to fixed versions (recommended):** treat **Fixed in** versions as candidates to test rather than guarantees. A newer release can still be vulnerable—fixes may apply only to another release branch, regress later, or pull in other vulnerable dependencies. Verify any upgrade through Decant by running **Check a file** on the updated lockfile, or check a single candidate ahead of time with **Request lookup → Look up a package version** (see [Request lookup](#request-lookup)).
+- **Add a temporary allow rule:** use an allow rule only when no fix is available yet or you need breathing room to test an upgrade. Scope it to the exact version, document why you added it, set an expiry date, and remove it once you upgrade. On Decant Desktop, allow rules apply to every client on your computer (**Applies to: Everyone**).
+- **Never try to allow malware:** **Malware** is a hard-block class by default, so Decant blocks it before evaluating rules. If a malware finding appears, remove the package and rotate every secret your environment can reach, because installed package code may already have run (see [Fix levels](desktop.md#fix-levels)).
+- **Do not weaken Settings for one project:** edits on **Settings**—severity thresholds, failure mode, or report-only mode—affect every request immediately and have no dry-run preview. Use **Rules** for a narrow, previewed exception instead.
 
-### Fix by upgrading (recommended)
+### Upgrade to fixed versions (recommended)
 
-For `cdk-zabbix`, the highest **Fixed in** version for `aws-cdk-lib` was `2.260.0`. Start with it as a candidate rather than assuming it is clean.
+In `cdk-zabbix`, the highest **Fixed in** version listed for `aws-cdk-lib` was `2.260.0`. Treat that as a starting candidate and verify it rather than assuming it clears everything.
 
-First, update `package.json` from `"aws-cdk-lib": "2.232.1"` to `"aws-cdk-lib": "2.260.0"`, then run `npm update` through Decant so npm refreshes direct dependencies within their `package.json` ranges and transitive dependencies within their allowed ranges:
+Change `"aws-cdk-lib": "2.232.1"` to `"aws-cdk-lib": "2.260.0"` in `package.json`, then run `npm update` through Decant so npm refreshes direct dependencies within their `package.json` ranges and transitive dependencies within their allowed ranges:
 
 ```sh
 npm update --registry=http://127.0.0.1:4874/npm/
 ```
 
-That upgraded the blocked transitive dependencies (`picomatch` `2.3.1` to `2.3.2`, `minimatch` `3.1.2` to `3.1.5`, `cross-spawn` `7.0.6` to `7.1.2`, `handlebars` `4.7.8` to `4.7.10`, `js-yaml` `3.14.2` to `3.15.3`, `browserslist` `4.28.1` to `4.29.6`, and `brace-expansion` `1.1.12` to `1.1.22`), and the install succeeded. Because `npm update` also moves direct dependencies within their `package.json` ranges (for example, caret ranges such as `"^3.975.0"` and `"^29.7.0"` in `cdk-zabbix`), expect a large `package-lock.json` diff and review it before committing.
+The install completed and updated the blocked transitive dependencies:
 
-Next, check the updated `package-lock.json` again on **Check a file**—do not assume that reaching a **Fixed in** version or getting a passing install means the upgrade is clean. In `cdk-zabbix`, `aws-cdk-lib` `2.260.0` installed without errors, yet that second check still found two blocked versions: `brace-expansion` `5.0.6` and `fast-uri` `3.1.2`, marked `inBundle` in `package-lock.json`. Bundled dependencies ship *inside* the `aws-cdk-lib` `2.260.0` tarball (`node_modules/aws-cdk-lib/node_modules/...`). Because npm never downloads bundled dependencies separately, Decant cannot refuse them at install time, but **Check a file** and the coding agent vulnerability skill still report them.
+- `picomatch`: `2.3.1` → `2.3.2`
+- `minimatch`: `3.1.2` → `3.1.5`
+- `cross-spawn`: `7.0.6` → `7.1.2`
+- `handlebars`: `4.7.8` → `4.7.10`
+- `js-yaml`: `3.14.2` → `3.15.3`
+- `browserslist`: `4.28.1` → `4.29.6`
+- `brace-expansion`: `1.1.12` → `1.1.22`
 
-To clear those bundled dependencies, try a newer candidate—here `"aws-cdk-lib": "2.279.0"` (the latest version at the time)—and reinstall through Decant:
+Because `npm update` also advances direct dependencies within their `package.json` ranges (for instance, caret ranges such as `"^3.975.0"` and `"^29.7.0"` in `cdk-zabbix`), expect a sizeable `package-lock.json` diff and review it before committing.
+
+Next, upload the updated `package-lock.json` to **Check a file** instead of assuming a green install means zero blocked versions. In `cdk-zabbix`, `aws-cdk-lib` `2.260.0` installed cleanly, yet the second file check still surfaced two blocked versions: `brace-expansion` `5.0.6` and `fast-uri` `3.1.2`, both marked `inBundle` in `package-lock.json`. Bundled dependencies ship *inside* the `aws-cdk-lib` `2.260.0` tarball (`node_modules/aws-cdk-lib/node_modules/...`). Because npm never fetches bundled dependencies as separate downloads, Decant cannot block them during install—but **Check a file** and the coding agent vulnerability skill catch them.
+
+To clear those bundled dependencies, move to a newer candidate—`"aws-cdk-lib": "2.279.0"` (the latest release at the time)—and reinstall through Decant:
 
 ```sh
 npm install --registry=http://127.0.0.1:4874/npm/
 ```
 
-Upload the new `package-lock.json` to **Check a file** to confirm:
+Check the new `package-lock.json` in **Check a file**:
 
 ![Check a file results after upgrading aws-cdk-lib to 2.279.0 showing 367 versions with 0 critical, 0 high, 1 medium, and 1 low finding](images/desktop-guide/check-after.png)
 
-Down from `423` versions before the upgrade, the `367` resolved versions by highest severity now show `0` critical and `0` high findings, leaving only `1` medium (`glob` `7.2.3`, decision `warn`, fixed in `14.0.6`), `1` low (`esbuild` `0.27.7`, decision `allow below threshold`, fixed in `0.28.1`), `0` unrated, and `365` clean (`none`) versions.
+Down from `423` versions originally, the `367` resolved versions now show `0` critical and `0` high findings, leaving `1` medium (`glob` `7.2.3`, decision `warn`, fixed in `14.0.6`), `1` low (`esbuild` `0.27.7`, decision `allow below threshold`, fixed in `0.28.1`), `0` unrated, and `365` clean (`none`) versions.
 
-Before committing `package-lock.json`, reset its registry URLs. Commands that rewrite the lockfile (`npm update` and `npm install`) record the `--registry` address in the `"resolved"` URLs, pointing `package-lock.json` at `http://127.0.0.1:4874/npm/...`. If you commit those local gateway URLs, a clean `npm ci` on a teammate's machine or in continuous integration (CI) without Decant will fail. Decant's npm paths mirror `https://registry.npmjs.org/`, and the package files are identical, so the integrity hashes stay valid. Rewrite the `"resolved"` URLs back to the public registry and check that no `127.0.0.1:4874` entries remain (`grep` should print `0`):
+Before committing `package-lock.json`, restore its registry URLs. Commands that rewrite the lockfile (`npm update` and `npm install`) write the `--registry` host into each `"resolved"` URL (`http://127.0.0.1:4874/npm/...`). Committing local gateway addresses breaks a clean `npm ci` on a teammate's machine or in continuous integration (CI) where Decant is not running. Because Decant's npm paths mirror `https://registry.npmjs.org/` and serve identical tarballs, the lockfile integrity hashes remain valid when you rewrite those URLs back to the public registry. Run the replacement for your operating system and confirm `grep` returns `0`:
+
+On macOS:
 
 ```sh
 sed -i '' 's#"resolved": "http://127.0.0.1:4874/npm/#"resolved": "https://registry.npmjs.org/#' package-lock.json
 grep -c '127.0.0.1:4874' package-lock.json
 ```
 
-Only commands that rewrite the lockfile need this step: running `npm ci --registry=http://127.0.0.1:4874/npm/` against an existing lockfile that points to `https://registry.npmjs.org/` still routes downloads through Decant and leaves `package-lock.json` untouched.
+On Linux:
 
-When you review the `package-lock.json` diff, note that for any version Decant warns about (medium findings under the default policy), npm records Decant's warning in that package's `"deprecated"` field in place of its upstream deprecation message—for example, `glob` `7.2.3` records `"deprecated": "decant warns: severity_medium (GHSA-c6wh-w8c3-cv3g)"`—and prints it as a harmless deprecation warning on later installs.
+```sh
+sed -i 's#"resolved": "http://127.0.0.1:4874/npm/#"resolved": "https://registry.npmjs.org/#' package-lock.json
+grep -c '127.0.0.1:4874' package-lock.json
+```
 
-Finally, verify that your project still compiles and passes tests. In `cdk-zabbix`, `npx tsc --noEmit` passed; before committing an upgrade in your own project, run your build and test commands (for a CDK project, commands such as `npm run build`, `npm test`, and `cdk synth`).
+Only lockfile-rewriting commands need this cleanup. Running `npm ci --registry=http://127.0.0.1:4874/npm/` against an existing lockfile pointing to `https://registry.npmjs.org/` still routes downloads through Decant while leaving `package-lock.json` unmodified.
+
+While reviewing the `package-lock.json` diff, you may notice that for any version Decant warns about (medium findings under the default policy), npm writes Decant's warning into that entry's `"deprecated"` field in place of any upstream deprecation message—for example, `glob` `7.2.3` records `"deprecated": "decant warns: severity_medium (GHSA-c6wh-w8c3-cv3g)"`—and prints it as a harmless deprecation notice on subsequent installs.
+
+Finish by compiling and testing your project. In `cdk-zabbix`, `npx tsc --noEmit` succeeded; in your own repository, run your build and test suite before committing (for a CDK project, commands such as `npm run build`, `npm test`, and `cdk synth`).
 
 ### Add a temporary allow rule and remove it later
 
-If no fixed version exists yet, or you need time to test an upgrade before changing `package.json`, you can add a narrow, expiring allow rule on **Rules**. Using `cdk-zabbix` before the upgrade as an example, here is how to allow `aws-cdk-lib` `2.232.1` temporarily and clean it up afterward.
+When no fixed version exists yet or you need time to test an upgrade before changing `package.json`, add a narrow, expiring allow rule on **Rules**. Using `cdk-zabbix` prior to the upgrade as an example, here is how to allow `aws-cdk-lib` `2.232.1` temporarily and remove the rule afterward.
 
-**Propose and dry-run the rule.** Open **Rules** and fill in **Propose a rule** with the narrowest target that covers your need:
+**Start and dry-run the rule.** You can begin from the **Add Rule** button on **Request lookup**, **Pulled packages**, or **Check a file**. Selecting **Add Rule** on `aws-cdk-lib` `2.232.1` opens **Rules** with **Ecosystem**, **Repository**, **Package match** (`Exact name`), **Package name**, **Versions** (`Exact versions`), and **Exact versions** already filled in, **Action** defaulted to `Block`, and **Expires** defaulted to 30 days from your local time—so you switch **Action** to `Allow`, add a **Reason**, and adjust **Expires** if needed (see [Start a rule with Add Rule](#start-a-rule-with-add-rule) for full details).
+
+You can also open **Rules** directly and fill in **Propose a rule** yourself with the narrowest target that covers your case:
 
 - **Ecosystem:** `npm`, **Repository:** `npm`
 - **Package match:** `Exact name`, **Package name:** `aws-cdk-lib`
 - **Versions:** `Exact versions`, **Exact versions:** `2.232.1`
 - **Action:** `Allow`
-- **Reason:** explain why you are adding the exception and when it should be removed
-- **Expires:** set a date and time (in the screenshot, `2027-01-15, 12:00 PM` local time, which Decant stores and displays in Coordinated Universal Time (UTC) as `2027-01-15 17:00:00Z`)
+- **Reason:** state why the exception is needed and when you plan to delete it
+- **Expires:** set a date and time (the screenshot uses `2027-01-15, 12:00 PM` local time, which Decant stores and displays in Coordinated Universal Time (UTC) as `2027-01-15 17:00:00Z`)
 
 ![Rules page Propose a rule form filled in for a temporary Allow rule on npm package aws-cdk-lib version 2.232.1 with a reason and expiry](images/desktop-guide/rules-propose-allow.png)
 
-Choose **Dry-run**. Decant replays the proposed change against every version pulled in the last 30 days without modifying anything, and displays **Dry-run: add this rule**. Under **Effect before and after**, verify that `block` → `allow` affects only `1` version (`Unchanged`: `1`) and that the changed-version table shows `aws-cdk-lib` `2.232.1` moving from `block severity high` to `allow rule allow`.
+Select **Dry-run**. Decant replays the proposed rule against every version pulled over the last 30 days without changing policy, then shows **Dry-run: add this rule**. Check **Effect before and after** to confirm that `block` → `allow` changes only `1` version (`Unchanged`: `1`) and that the changed-version table lists `aws-cdk-lib` `2.232.1` moving from `block severity high` to `allow rule allow`.
 
 ![Dry-run panel showing that adding the allow rule moves aws-cdk-lib 2.232.1 from block severity high to allow rule allow, with the Add rule button](images/desktop-guide/rules-dry-run.png)
 
-**Add the rule.** Choose **Add rule**. Decant reports `Rule added.` and adds the rule to the table with **Applies to** `Everyone`, your reason, **Origin** (`manual`, `by desktop`, date, and a rule ID), **Expires**, and a **Delete…** button.
+**Commit the rule.** Select **Add rule**. Decant confirms `Rule added.` and lists the new rule with **Applies to** `Everyone`, your reason, **Origin** (`manual`, `by desktop`, date, and a rule ID), **Expires**, and a **Delete…** button.
 
 ![Rules table listing the active Allow rule for aws-cdk-lib version 2.232.1 with Applies to Everyone, origin, rule ID, UTC expiry, and Delete button](images/desktop-guide/rules-list.png)
 
-**Retry the install.** Re-run `npm ci --registry=http://127.0.0.1:4874/npm/`. Decant now serves `aws-cdk-lib@2.232.1`, and npm moves on until it hits the next blocked version in the lockfile:
+**Retry the install.** Run `npm ci --registry=http://127.0.0.1:4874/npm/` again. Decant now serves `aws-cdk-lib@2.232.1`, and npm continues until it encounters the next blocked package in the lockfile:
 
 ```text
 decant refused picomatch@2.3.1 (severity_high), request ID 01a2850bbac47af1b4d9daaee302df42
 ```
 
-An allow rule covers only the exact version it names. A project with many blocked versions would need many separate rules—another reason to upgrade whenever a fix exists.
+Because an allow rule matches only the exact version you named, working around many blocked dependencies would require many separate rules—another reason to upgrade whenever fixes exist.
 
-**Check the trail.** Open **Audit trail**, filter to **Ecosystem** `npm` and **Package** `aws-cdk-lib`, and choose **Apply filters**:
+**Verify the record in Audit trail.** Open **Audit trail**, filter by **Ecosystem** `npm` and **Package** `aws-cdk-lib`, and select **Apply filters**:
 
 ![Audit trail filtered to npm package aws-cdk-lib showing the earlier artifact refused event and the later artifact served event allowed by rule](images/desktop-guide/audit-trail.png)
 
-The two events appear newest first: the earlier `artifact refused` (`block · baseline`, `severity_high`) and the later `artifact served` (`allow · rule`, `rule_allow · Highest severity high`, citing the matching rule ID). `allow · rule` tells you the package was served only because an allow rule matched it, not because it is free of advisories. Selecting either request ID opens it in **Request lookup**. In **Pulled packages**, `aws-cdk-lib` `2.232.1` also stays listed as severity `high` with decision `allow rule allow`, keeping the accepted risk visible (see [Pulled packages](#pulled-packages)).
+Both events appear newest first: the earlier `artifact refused` (`block · baseline`, `severity_high`) and the later `artifact served` (`allow · rule`, `rule_allow · Highest severity high`, citing the matching rule ID). The `allow · rule` badge makes clear that the package was served only because an allow rule matched it, not because it is free of advisories. Selecting either request ID opens it in **Request lookup**. In **Pulled packages**, `aws-cdk-lib` `2.232.1` likewise remains listed at severity `high` with decision `allow rule allow`, keeping accepted risk visible (see [Pulled packages](#pulled-packages)).
 
-**Remove the rule after you upgrade.** On **Rules**, choose **Delete…** on the rule row to open **Remove a rule** (you can choose **Propose a new rule instead** to cancel). Choose **Dry-run** to preview **Dry-run: delete this rule** (`allow` → `block` for `1` version, returning `aws-cdk-lib` `2.232.1` to `block severity high`), then choose **Delete rule**. Decant reports `Rule deleted.`.
+**Delete the rule once you upgrade.** On **Rules**, select **Delete…** on the rule row to open **Remove a rule** (select **Propose a new rule instead** if you want to cancel). Select **Dry-run** to preview **Dry-run: delete this rule** (`allow` → `block` for `1` version, moving `aws-cdk-lib` `2.232.1` back to `block severity high`), then select **Delete rule**. Decant reports `Rule deleted.`.
 
 ![Rules page showing Remove a rule and Dry-run: delete this rule moving aws-cdk-lib 2.232.1 from allow rule allow back to block severity high, with the Delete rule button](images/desktop-guide/rules-remove-dry-run.png)
 
 Rules also stop matching automatically once their **Expires** timestamp passes.
 
-### Let a coding agent check and fix it
+### Hand off checks and fixes to a coding agent
 
-If you use a coding agent, Decant Desktop includes two built-in skills on **Home → Coding agent**. Choose **Copy vulnerability skill** (and **Copy install skill**, because the vulnerability skill relies on the install skill to reinstall through Decant) and paste them into your agent's chat with your request.
+If you work with a coding agent, Decant Desktop includes two built-in skills on **Home → Coding agent**. Select **Copy vulnerability skill** (along with **Copy install skill**, because the vulnerability skill relies on the install skill to reinstall packages through Decant) and paste both into your agent's chat alongside your request.
 
-The vulnerability skill checks your project's resolved public dependencies and container image digests against Decant, prints a findings report, and asks once which fix level to run (**Fix it for me**, **Critical and High**, or **Triaged fixes**). It never adds allow rules, changes severity thresholds or failure mode, purges the cache, uses `--force`, or deletes lockfiles. For full instructions and fix-level details, see [Coding agent skills](desktop.md#coding-agent-skills).
+The vulnerability skill checks your project's resolved public dependencies and container image digests against Decant, prints a findings report, and asks once which fix level to apply (**Fix it for me**, **Critical and High**, or **Triaged fixes**). It never adds allow rules, alters severity thresholds or failure mode, purges the cache, passes `--force`, or deletes lockfiles. For complete instructions and fix-level behavior, see [Coding agent skills](desktop.md#coding-agent-skills).
 
 ### Keep watching after you install
 
-Advisories change after you install packages, so a version that was clean when you pulled it can gain a finding later:
+Vulnerability advisories change after you install packages, so a version that passed cleanly yesterday can acquire a finding tomorrow:
 
-- Open **Pulled packages** periodically. It evaluates every version pulled in the last 30 days against *current* advisories and policy.
-- On **Home → Security watchlist**, choose **Check my pulls** to compare your last 30 days of pulls against recent critical OSV advisories and the CISA KEV catalog.
+- Revisit **Pulled packages** periodically to check every version pulled over the last 30 days against *current* advisories and policy.
+- On **Home → Security watchlist**, select **Check my pulls** to compare your last 30 days of pulls against recent critical OSV advisories and the CISA KEV catalog.
 
-## Part 2: Page-by-page guide
+## Part 2: Console pages in sidebar order
 
-Every page shares the same navigation shell:
+All eight console pages share the same layout:
 
-- **Left sidebar:** lists all eight pages in order—**Home**, **Request lookup**, **Pulled packages**, **Check a file**, **Audit trail**, **Dashboards**, **Rules**, and **Settings**—with **This computer / Local Admin** at the bottom.
-- **Top bar:** shows a **Request ID** box and **Inspect** button (which opens that request from any page) and a dark mode toggle. **Home** also puts a refresh icon button in the top bar; **Pulled packages**, **Dashboards**, and **Rules** have a **Refresh** button beside the heading, and **Settings** has **Reload**.
+- **Left sidebar:** lists **Home**, **Request lookup**, **Pulled packages**, **Check a file**, **Audit trail**, **Dashboards**, **Rules**, and **Settings** in order, with **This computer / Local Admin** at the bottom.
+- **Top bar:** includes a **Request ID** box and **Inspect** button (so you can open any request from any page) plus a dark mode toggle.
+- **Refresh controls:** **Home** places a refresh icon in the top bar; **Pulled packages**, **Dashboards**, and **Rules** place a **Refresh** button beside the page heading; and **Settings** provides **Reload**.
 
-Counts, dates, request IDs, and rule IDs in the screenshots below come from the example run and will differ on your Mac.
+Counts, dates, request IDs, and rule IDs in the screenshots below come from the walkthrough run and will differ on your computer.
 
 ### Home
 
-Titled **Dashboard** (shown in [Start Decant and check advisory coverage](#start-decant-and-check-advisory-coverage)), **Home** brings together setup details and recent activity:
+Headed **Dashboard** (shown in [Start Decant and check advisory coverage](#start-decant-and-check-advisory-coverage)), **Home** gathers setup controls, gateway status, and recent security activity in one view:
 
 - **Coding agent:** **Install and pull through Decant** (**Copy install skill**, **Preview install skill**) and **Report and fix vulnerabilities** (**Copy vulnerability skill**, **Preview vulnerability skill**). See [Coding agent skills](desktop.md#coding-agent-skills).
-- **Local gateway:** displays the **Listening** badge ("While Decant is open, any app on this computer can pull packages and images without signing in.") and one row per source (`Docker Hub example`, `Maven mirror`, `npm registry`, `NuGet source`, `pip index`) with a **Copy** button and live status (`Advisories complete`, `Advisories unavailable`, or `Advisories stale`; for Docker Hub, `Scans require Trivy`, `Trivy active`, `Trivy database stale`, or `Trivy unavailable`). Choose the refresh button in the top bar to re-check advisory coverage.
-- **Enforced blocks** and **Fail-open events:** when Decant has recorded enforced blocks or fail-open events in the last 30 days (UTC), **Home** adds a summary card with the 30-day count, a daily bar chart, and a link to **Dashboards** (**Investigate blocked downloads** or **Check gaps in advisory data**).
-- **Security watchlist:** choose **Check my pulls** ("Compare both lists with your last 30 days of pulls.") to check your pulls against both lists and display match counts for advisories and Common Vulnerabilities and Exposures (CVE) entries (for example, `0 of 10 advisories matched your pulls.` and `0 of 10 CVEs matched your pulls.`; any match links to **Pulled packages**):
-    - **Critical package vulnerabilities** (`OSV top 10 by last update`), linking each entry to `osv.dev`.
+- **Local gateway:** displays the **Listening** badge ("While Decant is open, any app on this computer can pull packages and images without signing in.") and one row per public source (`Docker Hub example`, `Maven mirror`, `npm registry`, `NuGet source`, `pip index`), each with a **Copy** button and live status (`Advisories complete`, `Advisories unavailable`, or `Advisories stale`; for Docker Hub, `Scans require Trivy`, `Trivy active`, `Trivy database stale`, or `Trivy unavailable`). Select the refresh icon in the top bar to re-check coverage.
+- **Enforced blocks** and **Fail-open events:** whenever Decant has recorded enforced blocks or fail-open events during the last 30 days (UTC), **Home** adds a summary card showing the 30-day total, a daily bar chart, and a link to **Dashboards** (**Investigate blocked downloads** or **Check gaps in advisory data**).
+- **Security watchlist:** select **Check my pulls** ("Compare both lists with your last 30 days of pulls.") to compare your recent pulls against both feeds and display match counts for advisories and Common Vulnerabilities and Exposures (CVE) records (for example, `0 of 10 advisories matched your pulls.` and `0 of 10 CVEs matched your pulls.`; any match links straight to **Pulled packages**):
+    - **Critical package vulnerabilities** (`OSV top 10 by last update`), with each entry linked to `osv.dev`.
     - **Latest from CISA** (`Known exploited vulnerabilities`), showing recent additions to the CISA KEV catalog.
 
 ### Request lookup
 
-Use **Request lookup** to see why Decant allowed or refused a specific download, or to test what current policy would decide for a package version without pulling it.
+Use **Request lookup** to inspect why Decant allowed or refused a past download, or to ask what current policy would decide for a package version without pulling it.
 
 ![Empty Request lookup page with Inspect a request, Find my recent refusals, and the Look up a package version expander](images/desktop-guide/request-lookup.png)
 
-- **Inspect a request:** paste a request ID from a client error message (or select a request ID directly in the **Request** column of **Audit trail**) and choose **Inspect**.
-- **Find my recent refusals:** if a package manager omitted the request ID, select an **Ecosystem**, enter the **Package** name, and choose **Find refusals** to list matching recent refusals.
-- **Look up a package version:** expand this section, choose a **Repository**, and enter a **Package name** and **Version**—or, for a Docker image, its full Secure Hash Algorithm 256 (SHA-256) digest (`sha256:...`)—then choose **Explain decision**.
+- **Inspect a request:** paste a request ID from a client error message—or click a request ID in the **Request** column of **Audit trail**—and select **Inspect**.
+- **Find my recent refusals:** if a package manager hid the request ID, pick an **Ecosystem**, enter the **Package** name, and select **Find refusals** to list matching recent refusals.
+- **Look up a package version:** expand this section, pick a **Repository**, enter a **Package name** and **Version**—or, for a Docker image, its full Secure Hash Algorithm 256 (SHA-256) digest (`sha256:...`)—and select **Explain decision**.
 
-When you open a request (as shown in [Read a blocked download](#read-a-blocked-download)), the right pane compares **At request time** with **Current decision**, flags whether policy or advisories changed since the request, and lists every advisory with its severity, `osv.dev` link, summary, and **Fixed in** version.
+When you inspect a request (shown in [Read a blocked download](#read-a-blocked-download)), the detail pane compares **At request time** against **Current decision**, warns if policy or advisories changed since the original pull, and lists every advisory with its severity, `osv.dev` link, summary, and **Fixed in** version.
+
+**Starting a rule from Request lookup:** accounts permitted to view and edit policy rules see an **Add Rule** button directly on lookup results:
+
+- On an inspected request (`/requests/<id>`), **Add Rule** appears in the request summary panel for the inspected package and version.
+- On a `metadata_filtered` event—an audit event recorded when Decant filters package metadata (such as an npm package metadata document listing available versions) and withholds or passes through multiple versions in one request—switching the **Recorded version** selector updates the **Add Rule** target immediately so it always points to the chosen version.
+- Manual lookups under **Look up a package version** also display an **Add Rule** button for each explained version.
+
+Activating **Add Rule** opens **Rules** with the package target pre-filled (for Open Container Initiative (OCI) container images, Decant uses the manifest digest rather than an image tag, and leaves the version unset on `blob_denied` events, which record a denied container image layer blob download—see [Start a rule with Add Rule](#start-a-rule-with-add-rule) for all pre-fill rules, validation behavior, and permissions).
 
 ### Pulled packages
 
-**Pulled packages** lists every distinct package version you pulled in the last 30 days, decided by your *current* policy and advisories.
+**Pulled packages** (`/pulled`) shows every distinct package version you pulled during the last 30 days, re-evaluated against your *current* policy and advisories.
 
 ![Pulled packages page showing 457 versions pulled in the last 30 days by highest severity, with aws-cdk-lib 2.232.1 listed as high severity and decision allow rule allow](images/desktop-guide/pulled-packages.png)
 
-Because this page evaluates past pulls using current advisories, a version that had no findings when you downloaded it will surface here if a vulnerability is disclosed later. Versions let through by an allow rule also stay visible with their severity and `allow rule allow` decision (as `aws-cdk-lib` `2.232.1` does in the screenshot).
+Because Decant evaluates past pulls using current advisory data, a version that had no findings when you downloaded it appears here with its new severity if a vulnerability is disclosed later. Versions served under an allow rule also stay visible with their severity and `allow rule allow` decision (as `aws-cdk-lib` `2.232.1` does in the screenshot).
 
-At the top, a bar chart breaks down all pulled versions by highest severity (`critical`, `high`, `medium`, `low`, `unrated`, `none`). Filter the table by **Package** or **Severity**, choose **Refresh** to reload, and review columns **Package**, **Version**, **Severity**, **Decision**, **Findings**, **Fixed in**, **Last served**, and **Served**.
+A bar chart at the top summarizes pulled versions by highest severity (`critical`, `high`, `medium`, `low`, `unrated`, `none`). You can filter by **Package** or **Severity**, sort columns, move through pages, and select **Refresh** to reload. The table displays **Package**, **Version**, **Severity**, **Decision**, **Findings**, **Fixed in**, **Last served**, and **Served**.
+
+For accounts permitted to view and edit policy rules, a **Rule** column also appears on the versions table with an **Add Rule** button on every version row for that row's ecosystem, repository, package, and version. The button continues working across sorting, filtering, paging, and **Refresh**, and navigates to **Rules** with that row's target pre-filled (see [Start a rule with Add Rule](#start-a-rule-with-add-rule)).
 
 ### Check a file
 
-Titled **Check a lockfile or SBOM**, **Check a file** evaluates a dependency file locally as Decant would for your next install. It records nothing and does not keep the file.
+Headed **Check a lockfile or SBOM**, **Check a file** (`/check`) evaluates a dependency file locally just as Decant would on your next install. It records no audit events and does not store the file.
 
 ![Empty Check a file page titled Check a lockfile or SBOM with Format selector, Decide entries in repository mapping, and File chooser](images/desktop-guide/check-a-file.png)
 
-- **Format:** choose `npm package-lock.json`, `pip requirements.txt (== pins)`, or `CycloneDX JSON SBOM`.
+- **Format:** pick `npm package-lock.json`, `pip requirements.txt (== pins)`, or `CycloneDX JSON SBOM`.
 - **Decide entries in:** choose which local repository evaluates entries for each ecosystem (`Maven`, `npm`, `NuGet`, `PyPI`), or choose to skip an ecosystem's entries.
-- **File:** choose a file up to `8 MiB`, sent as it is, then select **Check file**.
+- **File:** select a file up to `8 MiB`, sent as it is, then select **Check file**.
 
-Results display the severity bar chart, **Package** and **Severity** filters, a table (**Package**, **Version**, **Severity**, **Decision**, **Findings**, **Fixed in**, **Lockfile entries**), and an expandable summary of any skipped entries (see the before-and-after lockfile results in Part 1).
+The results view shows the severity bar chart, **Package** and **Severity** filters, a table with columns **Package**, **Version**, **Severity**, **Decision**, **Findings**, **Fixed in**, and **Lockfile entries**, and an expandable summary of any skipped entries (see the before-and-after results in Part 1).
+
+For accounts permitted to view and edit policy rules, the checked results table also includes a **Rule** column with an **Add Rule** button on every checked row. It stays working across filtering and paging and opens **Rules** with that row's target pre-filled (see [Start a rule with Add Rule](#start-a-rule-with-add-rule)).
 
 ### Audit trail
 
-**Audit trail** lists local pulls and policy changes, newest first (shown in [Add a temporary allow rule and remove it later](#add-a-temporary-allow-rule-and-remove-it-later)).
+**Audit trail** records local pulls and policy changes, newest first (shown in [Add a temporary allow rule and remove it later](#add-a-temporary-allow-rule-and-remove-it-later)).
 
-- **Filters:** narrow results by **Ecosystem**, **Package**, Request for Comments (RFC) 3339 timestamps (**Since (RFC 3339)** and **Until (RFC 3339)**, such as `2026-12-10T15:04:05Z`), **Events per page**, and **Count matching events**, then choose **Apply filters** or **Clear filters**.
+- **Filters:** narrow events by **Ecosystem**, **Package**, Request for Comments (RFC) 3339 timestamps (**Since (RFC 3339)** and **Until (RFC 3339)**, such as `2026-12-10T15:04:05Z`), **Events per page**, and **Count matching events**, then select **Apply filters** or **Clear filters**.
 - **Kind (this page only):** filter the events currently loaded on the page by kind, such as `artifact refused` or `artifact served`.
-- **Table columns:** **Time (UTC)**, **Event**, **Account** (`anonymous` for local pulls), **Package**, **Outcome** (decision, reason, highest severity, matching rule ID when applicable, and advisory IDs), and **Request** (select any request ID to open it in **Request lookup**).
+- **Table columns:** **Time (UTC)**, **Event**, **Account** (`anonymous` for local pulls), **Package**, **Outcome** (decision, reason, highest severity, matching rule ID when applicable, and advisory IDs), and **Request** (select any request ID to inspect it in **Request lookup**).
 
 ### Dashboards
 
-**Dashboards** has four tabs in Decant Desktop—**Blocks**, **Fail-open**, **Advisory impact**, and **Cache**—and a **Refresh** button. The first three tabs summarize the last 30 days in UTC; **Cache** tracks completed downloads since Decant started.
+**Dashboards** groups four tabs in Decant Desktop—**Blocks**, **Fail-open**, **Advisory impact**, and **Cache**—with a **Refresh** button beside the heading. The first three tabs cover the last 30 days in UTC; **Cache** tracks completed downloads since Decant started.
 
 #### Blocks
 
 ![Dashboards Blocks tab showing 17 enforced blocks, 0 report-only would-blocks, the Daily blocks chart, and the By reason and severity table](images/desktop-guide/dashboards.png)
 
-**Blocks** tracks **Enforced blocks** (refused requests) and **Report-only would-blocks** (requests served in report-only mode that would have been refused), along with a **Daily blocks** chart (and an expandable **Daily counts as a table**), a **By reason and severity** table, and a list of recent refusals with clickable request IDs. As noted on the page, counts reflect requests for artifact files, not versions hidden from package metadata.
+**Blocks** displays **Enforced blocks** (refused requests) and **Report-only would-blocks** (requests served in report-only mode that would otherwise have been refused), along with a **Daily blocks** chart (and an expandable **Daily counts as a table**), a **By reason and severity** breakdown, and a list of recent refusals with clickable request IDs. As noted on the page, counts reflect requests for artifact files rather than versions hidden from package metadata.
 
 #### Fail-open
 
-**Fail-open** lists versions let through because advisory or scan data was stale, unparseable, or unavailable, showing total **Fail-open events**, a daily chart and table, a **By reason** table, and recent fail-open events. Versions refused under fail-closed mode count under **Blocks** instead.
+**Fail-open** tracks versions allowed through while advisory or scan data was stale, unparseable, or unavailable. It shows total **Fail-open events**, a daily chart and table, a **By reason** table, and recent fail-open events. Versions refused under fail-closed mode appear under **Blocks** instead.
 
 #### Advisory impact
 
 ![Dashboards Advisory impact tab showing 457 versions in use, 0 of 457 with incomplete advisory data, and a breakdown of versions in use by severity](images/desktop-guide/dashboards-impact.png)
 
-**Advisory impact** shows **Versions in use** (distinct versions served in the last 30 days), **Incomplete advisory data** (how many of those versions lacked complete advisory or scan data, `0 of 457` in the screenshot), and **Versions in use by severity** (**Severity**, **Chart**, **Count**, and **Share**) based on current findings.
+**Advisory impact** reports **Versions in use** (distinct versions served during the last 30 days), **Incomplete advisory data** (how many of those versions lacked complete advisory or scan data—`0 of 457` in the screenshot), and **Versions in use by severity** (**Severity**, **Chart**, **Count**, and **Share**) computed from current findings.
 
 #### Cache
 
-**Cache** reports completed artifact downloads since Decant started (counts reset when you quit and reopen the app): **Hit rate**, **Hits**, **Misses** (excluding refused and failed downloads), and **Referenced bytes** (each distinct cached artifact or metadata blob counted once, retained across restarts). To check actual cache size on disk or clear cached downloads, see [Purge cache](desktop.md#purge-cache).
+**Cache** tracks completed artifact downloads since Decant launched (these counters reset when you quit and reopen the app): **Hit rate**, **Hits**, **Misses** (excluding refused and failed downloads), and **Referenced bytes** (each distinct cached artifact or metadata blob counted once and retained across restarts). To check total cache usage on disk or clear cached downloads, see [Purge cache](desktop.md#purge-cache).
 
 ### Rules
 
-**Rules** manages custom allow, block, and hard-block rules (shown in [Add a temporary allow rule and remove it later](#add-a-temporary-allow-rule-and-remove-it-later)). Rules decide a version after **Hard-block classes** and before **Severity thresholds**. When no rules are configured, the page displays: `No rules yet. Versions are decided by the hard-block classes and the severity thresholds.`
+**Rules** (`/rules`) manages custom allow, block, and hard-block rules (walked through in [Add a temporary allow rule and remove it later](#add-a-temporary-allow-rule-and-remove-it-later)). Rules run after **Hard-block classes** and before **Severity thresholds**. When no rules exist, the page shows: `No rules yet. Versions are decided by the hard-block classes and the severity thresholds.`
 
-- **Rules table:** shows **Target**, **Applies to** (`Everyone` on Desktop), **Action**, **Reason**, **Origin** (`manual`, author, date, and rule ID), **Expires**, and **Change** (**Delete…**).
+- **Rules table:** lists **Target**, **Applies to** (`Everyone` on Desktop), **Action**, **Reason**, **Origin** (`manual`, author, date, and rule ID), **Expires**, and **Change** (**Delete…**).
 - **Propose a rule:**
-    - **Ecosystem** and **Repository:** narrow to one ecosystem and repository, or leave on any.
+    - **Ecosystem** and **Repository:** limit the rule to one ecosystem and repository, or leave either on any when filling out the blank form.
     - **Package match:** `Exact name`, `Name prefix`, or `Any package`.
-    - **Versions:** `All versions`, `Exact versions`, or `Version range` (**Introduced** `from (inclusive)` and **Fixed** `up to (exclusive)`). For Open Container Initiative (OCI) container images, use `All versions` or exact SHA-256 digests (`sha256:...`), because image tags can change to point at different images.
-    - **Action:** `Allow` (lets a version through despite severity thresholds, subject to hard-block classes, hard-block rules, and rule precedence), `Block` (refuses matching versions), or `Hard block` (blocks matching versions so no `Allow` rule can override it). An `Allow` rule does not waive incomplete advisory or scan data: when the failure mode is `Fail closed (refuse)`, Decant still refuses a version with incomplete data even if an `Allow` rule matches it, and shows the rule as overridden.
+    - **Versions:** `All versions`, `Exact versions`, or `Version range` (**Introduced** `from (inclusive)` and **Fixed** `up to (exclusive)`). For OCI container images, use `All versions` or exact SHA-256 digests (`sha256:...`), because image tags can move to different images over time.
+    - **Action:** `Allow` (permits a version despite severity thresholds, subject to hard-block classes, hard-block rules, and rule precedence), `Block` (refuses matching versions), or `Hard block` (blocks matching versions so no `Allow` rule can override it). An `Allow` rule never waives incomplete advisory or scan data: under `Fail closed (refuse)`, Decant still refuses a version with incomplete data even if an `Allow` rule matches it, and marks the rule as overridden.
     - **Reason** and **Expires:** explain why the rule exists and set an expiry date-time.
-- **Dry-run before every change:** choosing **Dry-run** (when adding or deleting a rule) replays that single change against versions pulled in the last 30 days and changes nothing. Review the before-and-after table, then choose **Add rule** or **Delete rule** (or **Propose a new rule instead** to cancel a removal).
+- **Dry-run before every change:** selecting **Dry-run** (when adding or deleting a rule) replays that single change against versions pulled during the last 30 days and modifies nothing. Review the before-and-after summary, then select **Add rule** or **Delete rule** (or **Propose a new rule instead** to cancel a removal).
+
+#### Start a rule with Add Rule
+
+Instead of re-typing a package's ecosystem, repository, name, and version on **Rules**, you can launch a pre-filled rule draft with **Add Rule** from three pages:
+
+- **Request lookup** (`/requests/<id>`): in the request summary panel (updating immediately when you change **Recorded version** on a `metadata_filtered` event) and on every explained version returned by **Look up a package version**.
+- **Pulled packages** (`/pulled`): in the **Rule** column on every version row, staying active across sorting, filtering, paging, and **Refresh**.
+- **Check a file** (`/check`): in the **Rule** column on every checked row, staying active across filtering and paging.
+
+Activating **Add Rule** with either a mouse click or the keyboard navigates inside the app to **Rules** (`/rules`) and carries the target in URL query parameters (`ecosystem`, `repository`, `package`, `version`). Because navigation stays in app history, using your browser or app Back action returns to the page you came from.
+
+**Pre-filled fields and defaults.** When **Rules** opens with a draft, the **Propose a rule** form scrolls into view and receives focus, with these values set:
+
+| Field | Draft value |
+|---|---|
+| **Ecosystem** | The item's ecosystem |
+| **Repository** | The item's repository identifier |
+| **Package match** | `Exact name` |
+| **Package name** | The package or image name |
+| **Versions** | `Exact versions` |
+| **Exact versions** | The package version, or for an OCI container image, the exact `sha256:` manifest digest |
+| **Action** | `Block` by default (change to `Allow` or `Hard block` before running the dry-run; only an **Admin** or Local Admin can commit a `Hard block` rule) |
+| **Expires** | 30 days from your current local time in `YYYY-MM-DDTHH:MM` format |
+
+Opening plain **Rules** (`/rules`) with no draft query parameters keeps the standard blank form. Committing the rule, or choosing **Propose a new rule instead**, resets the form to blank and clears the draft parameters from the URL.
+
+**How OCI image digests and Helm charts are handled.** Decant rules match OCI container images only by their full 64-character lowercase hexadecimal `sha256:` manifest digest (`sha256:...`), never by a mutable image tag:
+
+- When you select **Add Rule** on an OCI entry, Decant passes the version if it is already a valid `sha256:` digest; otherwise it falls back to the resolved manifest digest recorded on the request or decision. It never sends an image tag.
+- On a `blob_denied` event—an audit event recorded when Decant denies a container image layer blob download—the event records a layer digest that no rule can match, so Decant leaves the version unset and requires you to enter the image's manifest digest.
+- On a Decant server with Helm repositories, Helm charts keep their chart version rather than the coverage digest (the digest summarizing the images a chart references).
+
+**Unresolved draft fields never widen a rule.** In the standard blank **Propose a rule** form, an empty **Ecosystem** or **Repository** means Any, and **Versions** defaults to `All versions`. A draft started with **Add Rule** never silently falls back to Any ecosystem, Any repository, Any package, or All versions:
+
+- If a draft's ecosystem or repository is missing, is not recognized by the server, or names a repository belonging to a different ecosystem, that selector displays `Choose…` instead of Any.
+- If a draft's package name is missing or empty, **Package match** stays `Exact name` and **Package name** stays empty with `Choose…`; any supplied package name is kept as-is.
+- If a draft's exact version is missing, contains whitespace or commas (which **Exact versions** treats as separators between multiple versions), or is not a full `sha256:` digest for an OCI image, **Versions** stays `Exact versions` and **Exact versions** stays empty with `Choose…`.
+- An inline warning lists every field that still needs input (`Before the dry-run, choose: ...`, adding `For an image, enter its full sha256 digest.` whenever an OCI digest is missing).
+- **Dry-run** stays disabled until you fill in every missing field—or intentionally pick a broader option such as Any.
+
+**Permissions required.** **Add Rule**—and the **Rule** column on **Pulled packages** and **Check a file**—appears only for console accounts that have both `read_policy` (viewing policy rules) and `write_policy` (adding and deleting policy rules) permissions:
+
+- **Shown for:** Decant Desktop users (who run as Local Admin), **Policy admin**, and **Admin**.
+- **Hidden for:** **Developer**, **Viewer**, and read-only **Security analyst** accounts.
+
+**Dry-run is still required.** **Add Rule** never commits a rule automatically and never bypasses **Dry-run**. When every target field resolves, you can run **Dry-run** right away without re-entering package details, inspect the dry-run preview, and select **Add rule** to commit. A **Policy admin** can dry-run a `Hard block` rule, but adding or deleting a `Hard block` rule requires the `administer` (administrator) permission—held by **Admin** accounts and by Local Admin on Decant Desktop. Without `administer`, the commit button (**Add rule** or **Delete rule**) stays disabled.
 
 ### Settings
 
-**Settings** controls app updates, local cache management, and global policy defaults. Choosing **Reload** at the top right fetches Decant's current policy settings again (discarding any unsaved changes in the form), shows `Settings reloaded.`, and refreshes the cache size.
+**Settings** manages app updates, the local cache, and global policy defaults. Selecting **Reload** at the top right fetches Decant's active policy settings again (discarding any unsaved edits in the form), displays `Settings reloaded.`, and refreshes the local cache size.
 
 ![Settings page showing Updates, Local cache, Severity thresholds, Report-only repositories, and Hard-block classes](images/desktop-guide/settings.png)
 
-- **Updates:** displays **Current version**, **Latest version**, update status (such as `Decant is up to date.`), and **Check again** (or **Download** and **Install** when a release is available). See [Check for updates](desktop.md#check-for-updates).
+- **Updates:** shows **Current version**, **Latest version**, update status (such as `Decant is up to date.`), and **Check again** (or **Download** and **Install** when a newer release is available). See [Check for updates](desktop.md#check-for-updates).
 - **Local cache:** shows **Size on disk** and **Purge cache**. See [Purge cache](desktop.md#purge-cache).
 
-Everything below **Local cache** is policy configuration. As the page warns: *Settings apply to every request as soon as they are saved. They are not dry-run: preview a rule change on the **Rules** page instead.*
+Everything below **Local cache** configures global policy. As the page warns: *Settings apply to every request as soon as they are saved. They are not dry-run: preview a rule change on the **Rules** page instead.*
 
-- **Severity thresholds:** sets **Block at**, **Warn at**, and **Unrated as** globally on the **Default** row (`High`, `Medium`, and `Not set` by default). Check **Own** on an ecosystem row (`maven`, `npm`, `nuget`, `oci`, `pypi`) to give that ecosystem its own thresholds; any ecosystem with **Own** unchecked uses the **Default** row.
-- **Report-only repositories:** checkboxes for `images`, `maven`, `npm`, `nuget`, and `pypi` (all unchecked by default). **Be careful before turning this on:** report-only records every decision without applying it, hard blocks included. While a repository is report-only, Decant serves malware and versions blocked by hard-block rules and only records the block. It never relaxes authentication, integrity, or audit failures.
-- **Hard-block classes:** a finding in a checked class blocks the version before any rule or threshold runs. **Malware** is checked by default; **Vulnerability** is unchecked.
-- **Rule precedence:** when two rules match the same package version and disagree, Decant uses the first criterion in this list that tells them apart (**First** through **Fourth**, each listed once). The default order is `More specific target`, `Narrower scope`, `Block over allow`, `Newer rule`.
-- **Failure mode:** sets what Decant does when advisory data is missing or older than its maximum age—`Fail open (serve)` (default) or `Fail closed (refuse)`—globally or per ecosystem (`Use default`). See [How a package request works](architecture.md) for trade-offs.
-- **Maximum advisory data age:** how old advisory data may be before Decant treats it as stale, written as a Go duration such as `24h` or `168h0m0s`. The default is `24h0m0s` overall, with longer defaults set for `maven` (`168h0m0s`) and `nuget` (`264h0m0s`). Leave an ecosystem empty to use the default.
-- **Save settings:** replaces the settings as a whole and applies immediately to the next request. If policy changed after you loaded the page, Decant saves nothing and asks you to reload first.
+- **Severity thresholds:** configures **Block at**, **Warn at**, and **Unrated as** globally on the **Default** row (`High`, `Medium`, and `Not set` by default). Check **Own** on an ecosystem row (`maven`, `npm`, `nuget`, `oci`, `pypi`) to give that ecosystem separate thresholds; leaving **Own** unchecked inherits the **Default** row.
+- **Report-only repositories:** checkboxes for `images`, `maven`, `npm`, `nuget`, and `pypi` (all unchecked by default). **Be careful before enabling this:** report-only records every policy decision without enforcing it, hard blocks included. While a repository is in report-only mode, Decant serves malware and versions blocked by hard-block rules and only logs the block. It never bypasses authentication, integrity, or audit failures.
+- **Hard-block classes:** a finding in a checked class refuses the version before any rule or severity threshold runs. **Malware** is checked by default; **Vulnerability** is unchecked.
+- **Rule precedence:** when two matching rules disagree on the same package version, Decant picks the winner using the first criterion in this list that separates them (**First** through **Fourth**, each listed once). The default order is `More specific target`, `Narrower scope`, `Block over allow`, `Newer rule`.
+- **Failure mode:** chooses what Decant does when advisory data is missing or past its maximum age—`Fail open (serve)` by default or `Fail closed (refuse)`—globally or per ecosystem (`Use default`). See [How a package request works](architecture.md) for trade-offs.
+- **Maximum advisory data age:** sets how old advisory data can get before Decant considers it stale, written as a Go duration such as `24h` or `168h0m0s`. The overall default is `24h0m0s`, with longer defaults for `maven` (`168h0m0s`) and `nuget` (`264h0m0s`). Leave an ecosystem blank to inherit the default.
+- **Save settings:** replaces the settings as a whole and takes effect immediately on the next request. If policy changed since you loaded the page, Decant refuses to overwrite it and asks you to reload first.
