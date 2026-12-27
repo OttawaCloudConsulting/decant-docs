@@ -4,40 +4,82 @@ icon: decant/shield
 
 # Why Decant
 
-Decant is a self-hosted package gateway. It sits between package clients and their upstream registries, caches artifacts, applies policy for the requesting consumer and records the decision.
+Decant is a self-hosted package gateway. It sits between package managers or container clients and their upstream registries, caches downloaded artifacts, enforces policy for the requesting consumer, and records every decision.
 
-## What it checks
+## How Decant evaluates requests
 
-When a client asks for a package, Decant identifies the consumer and repository, combines locally available findings with the current rules and exceptions, records an audit event, then serves or refuses the request. A cache hit saves an upstream transfer. It does not exempt a request from policy checks.
+Every package or image request follows the same path:
 
-By default, Decant blocks malware before any rule or threshold, blocks findings at High or above and warns at Medium. Advisories without a severity rating trigger neither threshold unless you set **Unrated as**.
+1. Decant identifies the requesting consumer and the target repository.
+2. It combines locally available vulnerability and malware findings with your current rules and exceptions.
+3. It writes an audit event recording the decision, then serves or refuses the request.
 
-## What you can see
+A cache hit saves an upstream transfer, but it never bypasses policy checks. Cached artifacts are still evaluated against current findings and rules on every request.
 
-- A refused npm download names the package, the version, the reason and a request ID, though some clients do not show the ID. Blocked versions can also be left out of package metadata, so a client may report that no matching version exists. **Request lookup** shows the advisories behind a refusal and any fixed versions, and can find recent refusals without the ID.
-- **Check a file** evaluates an npm `package-lock.json`, a pinned pip `requirements.txt` or a CycloneDX JSON SBOM without downloading packages.
-- **Pulled packages** re-evaluates versions pulled in the last 30 days against current advisories, so a version that was clean when pulled shows up if a finding is published later.
-- **Rules** can dry-run a proposed change against versions pulled in the last 30 days before it applies.
+By default, Decant applies three baseline checks:
+
+- **Malware** is blocked before any custom rule or severity threshold runs.
+- **High and Critical findings** (anything rated High or above) are blocked.
+- **Medium findings** produce a warning while still allowing the download.
+
+Advisories without a severity rating trigger neither threshold unless you map them to a level with the **Unrated as** setting.
+
+## What you can inspect
+
+Decant exposes both the reason for a refusal and the broader state of your dependencies across four console tools and error outputs:
+
+- **Refusal messages and Request lookup:** A refused npm download names the package, the version, the refusal reason, and a request identifier (ID), although some clients do not display the ID. Decant can also omit blocked versions from package metadata, which causes a client to report that no matching version exists. In the web console, **Request lookup** shows the advisories behind a refusal along with any fixed versions, and can locate recent refusals even when you do not have the ID.
+- **Check a file:** Evaluate an npm `package-lock.json`, a pinned pip `requirements.txt`, or a CycloneDX JavaScript Object Notation (JSON) Software Bill of Materials (SBOM) without downloading any packages.
+- **Pulled packages:** Re-evaluates versions pulled over the last 30 days against current advisories, so a package that was clean when installed still appears if a finding is published later.
+- **Rules:** Lets you dry-run a proposed policy change against versions pulled over the last 30 days before putting it into effect.
 
 ## A worked example
 
-In the [desktop user guide](desktop-guide.md), an npm project pins `aws-cdk-lib` 2.232.1. Decant refuses it with `severity_high`. A check of the lockfile covers 423 versions and marks 10 as blocked: 2 critical and 8 high. Moving `aws-cdk-lib` to 2.260.0 and running `npm update` through Decant clears those 10, but a second check finds two other blocked versions, both bundled inside `aws-cdk-lib`. Moving to 2.279.0 clears them, and the check shows 0 critical and 0 high.
+The [Decant Desktop user guide](desktop-guide.md) walks through an npm project that pins `aws-cdk-lib` `2.232.1`:
+
+1. Decant refuses `aws-cdk-lib` `2.232.1` with `severity_high`, indicating a finding at or above the High block threshold.
+2. Checking the project's lockfile evaluates `423` versions and marks `10` as blocked: `2` critical and `8` high.
+3. Moving `aws-cdk-lib` to `2.260.0` and running `npm update` through Decant clears those `10` blocked versions.
+4. A second lockfile check finds two other blocked versions, both bundled inside `aws-cdk-lib`.
+5. Moving `aws-cdk-lib` to `2.279.0` clears those bundled versions as well, leaving `0` critical and `0` high findings.
 
 ## Where it runs
 
-- **Decant Desktop** runs a local gateway and web console in one app on macOS and Linux. A Windows installer is available from v0.23.0. See [Releases](https://github.com/OttawaCloudConsulting/decant-server/releases).
-- **The Linux container** runs Decant as a shared service with user accounts, tokens and approval queues.
+You can run Decant locally on a single machine or deploy it as a shared service.
 
-The server supports npm, PyPI, Maven, NuGet, OCI images and Helm charts. Decant Desktop proxies npm, PyPI, Maven Central, NuGet and Docker Hub.
+### Decant Desktop
 
-## Coding agents
+Decant Desktop combines a local gateway and web console in one application for macOS, Linux, and Windows:
 
-Decant Desktop includes two skills you can paste into a coding agent. One routes installs and pulls through Decant. The other reports known vulnerabilities in the project's dependencies and images, then fixes them at a level you choose.
+- [Decant for macOS](desktop.md)
+- [Decant for Linux](desktop-linux.md)
+- [Decant for Windows](desktop-windows.md)
+
+Downloads for all three platforms—including signed Windows installers available since `decant-server` release `v0.23.0`, which introduced the Windows desktop installer—are published on [GitHub Releases](https://github.com/OttawaCloudConsulting/decant-server/releases).
+
+Decant Desktop proxies five public registries: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub.
+
+### Linux container
+
+The Linux container runs Decant as a shared service with user accounts, tokens, and approval queues.
+
+The server supports npm, PyPI, Maven, NuGet, Open Container Initiative (OCI) images, and Helm charts.
+
+## Coding agent skills
+
+Decant Desktop includes two built-in skills—self-contained sets of written instructions you can paste into a coding agent:
+
+- One routes package installs and container image pulls through Decant.
+- The other reports known vulnerabilities in the project's dependencies and images, then fixes them at a level you choose.
 
 ## Licence
 
-Decant is free software under AGPL-3.0-or-later. See [LICENSE](https://github.com/OttawaCloudConsulting/decant-server/blob/main/LICENSE).
+Decant is free software under the GNU Affero General Public License, version 3.0 or later (`AGPL-3.0-or-later`). See [LICENSE](https://github.com/OttawaCloudConsulting/decant-server/blob/main/LICENSE).
 
 ## Limits to know before you rely on it
 
-Read [How a package request works](architecture.md) and the [hardening guide](hardening.md). The [FAQ](faq.md) lists the limits people ask about most.
+Before relying on Decant for daily installs or shared builds, read:
+
+- [How a package request works](architecture.md) for the request lifecycle and how Decant behaves when advisory or scan data is missing.
+- The [hardening guide](hardening.md) for production deployment controls.
+- The [Frequently Asked Questions (FAQ)](faq.md) for the limits and comparisons people ask about most.
