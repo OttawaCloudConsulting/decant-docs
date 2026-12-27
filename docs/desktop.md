@@ -19,7 +19,7 @@ Go to the [GitHub Releases page](https://github.com/OttawaCloudConsulting/decant
 - `Decant-macOS.dmg` — the macOS installer disk image.
 - `Decant-macOS.dmg.sha256` — the Secure Hash Algorithm 256 (SHA-256) checksum file used to verify the disk image.
 
-Releases also list `Decant-macOS.zip` and `Decant-macOS.zip.sha256` (along with Linux AppImage files and source archives). Those zip files are downloaded by the in-app updater rather than used for manual installation.
+Releases also list `Decant-macOS.zip` and `Decant-macOS.zip.sha256` (along with Linux AppImage files, Windows installer files, and source archives). Those zip files are downloaded by the in-app updater rather than used for manual installation.
 
 ![GitHub Releases Assets list highlighting Decant-macOS.dmg as the macOS installer and Decant-macOS.dmg.sha256 as its SHA-256 checksum, with Decant-macOS.zip and Decant-macOS.zip.sha256 marked for the in-app updater](images/desktop/releases-download.png)
 

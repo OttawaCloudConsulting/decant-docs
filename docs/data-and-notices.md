@@ -58,7 +58,7 @@ Each Trivy finding keeps the terms of the upstream data source that Trivy names 
 
 ### Other network connections
 
-In addition to advisory feeds, Decant contacts the upstream package and container registries you configure (or the five public registries in Decant Desktop) to fetch requested artifacts and metadata. Decant Desktop also contacts GitHub when checking for or downloading app updates; see [Storage and data sources](desktop.md#storage-and-data-sources) for macOS and [Local access and data sources](desktop-linux.md#local-access-and-data-sources) for Linux.
+In addition to advisory feeds, Decant contacts the upstream package and container registries you configure (or the five public registries in Decant Desktop) to fetch requested artifacts and metadata. Decant Desktop also contacts GitHub for app updates—checking for and downloading updates on macOS and Linux, and checking for updates on Windows (where you upgrade manually with the installer). See [Storage and data sources](desktop.md#storage-and-data-sources) for macOS, [Local access and data sources](desktop-linux.md#local-access-and-data-sources) for Linux, and [Local access and data sources](desktop-windows.md#local-access-and-data-sources) for Windows.
 
 ## How Decant credits advisory sources
 

@@ -4,7 +4,7 @@ icon: decant/package
 
 # Run the Decant image
 
-For a single Mac, see [Decant Desktop](desktop.md).
+For a single workstation, see Decant Desktop for [macOS](desktop.md), [Linux](desktop-linux.md), or [Windows](desktop-windows.md).
 
 Use the public Linux amd64 image from GitHub Container Registry (`ghcr.io/ottawacloudconsulting/decant-server`). No authentication is required to pull it. For example, to check a published version, run
 

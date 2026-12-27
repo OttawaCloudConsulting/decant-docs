@@ -4,11 +4,11 @@ icon: decant/guide
 
 # Decant Desktop user guide
 
-Decant Desktop packages a local package gateway and web console into one application for macOS and Linux. When a package manager or container client pulls through Decant, the gateway caches downloads from public registries and checks each version against vulnerability advisories and your policy rules before serving it.
+Decant Desktop packages a local package gateway and web console into one application for macOS, Linux, and Windows. When a package manager or container client pulls through Decant, the gateway caches downloads from public registries and checks each version against vulnerability advisories and your policy rules before serving it.
 
 A vulnerability advisory is a published report describing a known security flaw in specific versions of a package, its severity (such as low, medium, high, or critical), and usually a version that fixes the flaw. Decant fetches package advisories from the Open Source Vulnerabilities (OSV) database (`osv.dev`) and tracks actively exploited flaws from the United States Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) catalog.
 
-Decant Desktop proxies five public registries: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub. This guide covers both macOS and Linux. The screenshots come from macOS, and Linux uses different keyboard shortcuts (see [Keyboard shortcuts](desktop-linux.md#keyboard-shortcuts)). If you have not installed the app yet, follow [Decant for macOS](desktop.md#install) or [Decant for Linux](desktop-linux.md#install-and-run). Decant Desktop shares its web console with Decant server, so this guide notes where server-only concepts such as user roles or Helm charts affect console controls; for the full split between Desktop and server features (Helm, private upstreams, user accounts, tokens, and approval queues), see [Storage and data sources](desktop.md#storage-and-data-sources).
+Decant Desktop proxies five public registries: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub. This guide covers macOS, Linux, and Windows. The screenshots come from macOS; Linux and Windows use `Ctrl+,` and `Alt+Left`/`Alt+Right` instead of macOS keyboard shortcuts (see [Linux keyboard shortcuts](desktop-linux.md#keyboard-shortcuts) and [Windows keyboard shortcuts](desktop-windows.md#keyboard-shortcuts)). If you have not installed the app yet, follow [Decant for macOS](desktop.md#install), [Decant for Linux](desktop-linux.md#install-and-run), or [Decant for Windows](desktop-windows.md#install-and-run). Decant Desktop shares its web console with Decant server, so this guide notes where server-only concepts such as user roles or Helm charts affect console controls; for the full split between Desktop and server features (Helm, private upstreams, user accounts, tokens, and approval queues), see [Storage and data sources](desktop.md#storage-and-data-sources).
 
 This guide is organized in two parts:
 
@@ -19,9 +19,9 @@ This guide is organized in two parts:
 
 ### Start Decant and check advisory coverage
 
-Launch Decant Desktop (open `Decant.app` on macOS, or run the Linux AppImage). The app opens straight to **Home** as a local administrator with no sign-in. Keep the window open or minimized whenever you install packages, pull container images, or check vulnerabilities—closing the window or quitting Decant stops the gateway.
+Launch Decant Desktop by opening `Decant.app` on macOS, running the AppImage on Linux, or opening **Decant Desktop** from the Start menu on Windows. The app opens straight to **Home** as a local administrator with no sign-in. Keep the window open or minimized whenever you install packages, pull container images, or check vulnerabilities—closing the window or quitting Decant stops the gateway.
 
-The first time Decant starts, it downloads advisory feeds in the background. Watch the **Local gateway** panel on **Home**: each package ecosystem displays `Advisories unavailable` until its feed finishes syncing, then switches to `Advisories complete`. Select the refresh icon in the top bar (`Choose Refresh to check advisory coverage.`) to check again. **Docker Hub example** displays `Scans require Trivy` unless you install and configure Trivy yourself, because Trivy and its vulnerability database are optional and not bundled with Decant Desktop (see [Docker Hub](desktop.md#docker-hub) and [Provision Trivy for image scanning](registry.md#provision-trivy-for-image-scanning)).
+The first time Decant starts, it downloads advisory feeds in the background. Watch the **Local gateway** panel on **Home**: each package ecosystem displays `Advisories unavailable` until its feed finishes syncing, then switches to `Advisories complete`. Select the refresh icon in the top bar (`Choose Refresh to check advisory coverage.`) to check again. **Docker Hub example** displays `Scans require Trivy` unless you install and configure Trivy yourself, because Trivy and its vulnerability database are optional and not bundled with Decant Desktop (see Docker Hub setup for [macOS](desktop.md#docker-hub), [Linux](desktop-linux.md#docker-hub), or [Windows](desktop-windows.md#docker-hub), and [Provision Trivy for image scanning](registry.md#provision-trivy-for-image-scanning)).
 
 ![Decant Desktop Home page showing the Coding agent panel, Local gateway addresses with advisory coverage status, and the Security watchlist](images/desktop-guide/home.png)
 
@@ -50,7 +50,7 @@ Keep two client-specific settings in mind:
 - **NuGet:** set `allowInsecureConnections="true"` on this local package source.
 - **Docker:** keep `/images/` ahead of the Docker Hub image path. If you run Docker through Colima, forward the loopback port as described in [Using Colima](desktop.md#using-colima).
 
-To run Decant on a different port or see where local data is stored, read [Try a pull](desktop.md#try-a-pull) and [Local access and storage](desktop.md#local-access-and-storage).
+To run Decant on a different port or check where local data is stored, see your platform guide: [Decant for macOS](desktop.md), [Decant for Linux](desktop-linux.md), or [Decant for Windows](desktop-windows.md).
 
 To try Decant with npm without touching global settings, pass `--registry` on one command:
 
@@ -152,7 +152,7 @@ Check the new `package-lock.json` in **Check a file**:
 
 Down from `423` versions originally, the `367` resolved versions now show `0` critical and `0` high findings, leaving `1` medium (`glob` `7.2.3`, decision `warn`, fixed in `14.0.6`), `1` low (`esbuild` `0.27.7`, decision `allow below threshold`, fixed in `0.28.1`), `0` unrated, and `365` clean (`none`) versions.
 
-Before committing `package-lock.json`, restore its registry URLs. Commands that rewrite the lockfile (`npm update` and `npm install`) write the `--registry` host into each `"resolved"` URL (`http://127.0.0.1:4874/npm/...`). Committing local gateway addresses breaks a clean `npm ci` on a teammate's machine or in continuous integration (CI) where Decant is not running. Because Decant's npm paths mirror `https://registry.npmjs.org/` and serve identical tarballs, the lockfile integrity hashes remain valid when you rewrite those URLs back to the public registry. Run the replacement for your operating system and confirm `grep` returns `0`:
+Before committing `package-lock.json`, restore its registry URLs. Commands that rewrite the lockfile (`npm update` and `npm install`) write the `--registry` host into each `"resolved"` URL (`http://127.0.0.1:4874/npm/...`). Committing local gateway addresses breaks a clean `npm ci` on a teammate's machine or in continuous integration (CI) where Decant is not running. Because Decant's npm paths mirror `https://registry.npmjs.org/` and serve identical tarballs, the lockfile integrity hashes remain valid when you rewrite those URLs back to the public registry. Run the replacement for your operating system and confirm the final command prints `0`:
 
 On macOS:
 
@@ -166,6 +166,15 @@ On Linux:
 ```sh
 sed -i 's#"resolved": "http://127.0.0.1:4874/npm/#"resolved": "https://registry.npmjs.org/#' package-lock.json
 grep -c '127.0.0.1:4874' package-lock.json
+```
+
+On Windows (PowerShell) — writes 8-bit Unicode Transformation Format (UTF-8) without a byte order mark and prints `0` when no local gateway URLs remain:
+
+```powershell
+$lock = (Resolve-Path package-lock.json).Path
+$text = [IO.File]::ReadAllText($lock).Replace('"resolved": "http://127.0.0.1:4874/npm/', '"resolved": "https://registry.npmjs.org/')
+[IO.File]::WriteAllText($lock, $text, [Text.UTF8Encoding]::new($false))
+@(Select-String -SimpleMatch '127.0.0.1:4874' $lock).Count
 ```
 
 Only lockfile-rewriting commands need this cleanup. Running `npm ci --registry=http://127.0.0.1:4874/npm/` against an existing lockfile pointing to `https://registry.npmjs.org/` still routes downloads through Decant while leaving `package-lock.json` unmodified.
@@ -396,7 +405,7 @@ Opening plain **Rules** (`/rules`) with no draft query parameters keeps the stan
 
 ![Settings page showing Updates, Local cache, Severity thresholds, Report-only repositories, and Hard-block classes](images/desktop-guide/settings.png)
 
-- **Updates:** shows **Current version**, **Latest version**, update status (such as `Decant is up to date.`), and **Check again** (or **Download** and **Install** when a newer release is available). See [Check for updates](desktop.md#check-for-updates).
+- **Updates:** checks GitHub Releases on macOS, Linux, and Windows, showing **Current version**, **Latest version**, update status (such as `Decant is up to date.`), and **Check again**. When a newer release is available, macOS and Linux offer **Download** and **Install**, whereas Windows keeps **Download** disabled because the Windows app does not update itself—download and run the newer installer from GitHub Releases instead. See [Check for updates](desktop.md#check-for-updates) and [Windows updates](desktop-windows.md#updates).
 - **Local cache:** shows **Size on disk** and **Purge cache**. See [Purge cache](desktop.md#purge-cache).
 
 Everything below **Local cache** configures global policy. As the page warns: *Settings apply to every request as soon as they are saved. They are not dry-run: preview a rule change on the **Rules** page instead.*

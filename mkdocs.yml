@@ -41,6 +41,7 @@ nav:
   - Installation:
       - macOS desktop: desktop.md
       - Linux desktop: desktop-linux.md
+      - Windows desktop: desktop-windows.md
       - Linux container: container.md
   - Desktop user guide: desktop-guide.md
   - How Decant works: architecture.md
