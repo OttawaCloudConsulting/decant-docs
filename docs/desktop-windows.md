@@ -48,7 +48,7 @@ Confirm that `Status` is `Valid`, `SignerCertificate` names `Ottawa Cloud Consul
 
 Run `Decant-Windows-x86_64-Setup.exe`. It is a per-user installer that installs into `%LocalAppData%\Programs\Decant` and needs no administrator privileges. Setup creates a **Decant Desktop** Start menu shortcut, offers an optional desktop shortcut (unchecked by default), and offers to launch Decant Desktop when installation finishes.
 
-![Windows installer wizard showing the per-user destination folder in %LocalAppData%\Programs\Decant and the install action](images/desktop-windows/setup-install.png)
+![Windows Setup wizard on the Select Destination Location step, highlighting the per-user folder path C:\Users\user\AppData\Local\Programs\Decant and the Next button](images/desktop-windows/setup-install.png)
 
 Because Decant Desktop runs as a Windows graphical application without an attached console window, startup errors (such as a port already in use or a lock conflict) appear in a native Windows error dialog titled **Decant Desktop**.
 
@@ -68,7 +68,13 @@ Usage: `Decant.exe [-port number] [-version]`
 
     Update your package manager and Docker settings to match the new port.
 
-- `-version` — writes the version to standard output and exits. Because `Decant.exe` runs as a Windows graphical application without an attached console window, standard output does not appear in a terminal unless redirected. The easiest way to check the running version on Windows is **Settings → Updates** (**Current version**) or the file properties of `Decant.exe`.
+- `-version` — writes the version to standard output and exits. Because `Decant.exe` runs as a Windows graphical application without an attached console window, running `Decant.exe -version` directly or with `>` redirection in Windows PowerShell produces no output (a zero-byte file). Pipe the command to `Out-String` to capture and print the version:
+
+    ```powershell
+    & "$env:LOCALAPPDATA\Programs\Decant\Decant.exe" -version | Out-String
+    ```
+
+    The easiest ways to check the version on Windows are **Settings → Updates** (**Current version**) and the file properties of `Decant.exe`.
 
 ### Keyboard shortcuts
 
@@ -94,6 +100,8 @@ Push-Location $tmp
 npm pack --registry=http://127.0.0.1:4874/npm/ --ignore-scripts is-number@7.0.0
 Pop-Location
 ```
+
+If PowerShell blocks `npm.ps1` under its default `Restricted` execution policy (`running scripts is disabled on this system`), run `npm.cmd pack --registry=http://127.0.0.1:4874/npm/ --ignore-scripts is-number@7.0.0` instead without changing your execution policy.
 
 Back in Decant, open **Pulled packages** in the left sidebar to confirm the package was recorded, or open **Audit trail** to inspect its request ID.
 
