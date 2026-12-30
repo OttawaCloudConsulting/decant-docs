@@ -90,7 +90,7 @@ For each provider under `oidc_providers`, Decant defaults `username_claim` to `p
 
 However, the user list (`GET /api/v1/users`) does not show each account's OIDC issuer or subject. If your identity provider lets users edit `preferred_username` (or whatever claim `username_claim` names), a user could set their claim to a colleague's name and sign in first, claiming `<id>:<colleague>`. An administrator viewing only the name in Decant could then grant that account roles intended for the colleague.
 
-Set `oidc_providers[].username_claim` to a claim that end users cannot edit at your identity provider (such as an administrator-managed username or immutable identifier). Prefer assigning roles through provider claims (`roles_claim` and `role_map`) rather than manual per-username role grants.
+Set `oidc_providers[].username_claim` to a claim that end users cannot edit at your identity provider (such as an administrator-managed username or immutable identifier). Prefer assigning roles through provider claims (`roles_claim` and `role_map`) rather than manual per-username role grants. See [OpenID Connect sign-in](sign-in.md) for full provider setup, claim mapping, and sign-in verification.
 
 ## Harden upstreams, storage, and registries
 

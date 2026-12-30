@@ -29,6 +29,8 @@ Open **Local users** to create an account. Choose **Edit** to change its display
 
 On upgrade, identity migration 9 creates the table of reserved usernames automatically. Existing accounts and sessions stay in place.
 
+To let people sign in through an external identity provider after local setup, see [OpenID Connect sign-in](sign-in.md).
+
 ## Automatic releases
 
 Pull requests build and smoke-test a disposable image. Each push to `main`, including a PR merge, queues a release. GitHub Actions checks Go (tests and `govulncheck`), licences, the committed console build and the pushed commits for secrets (gitleaks) before publishing. Only the publish job has write access to Git tags and packages.
