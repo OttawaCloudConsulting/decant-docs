@@ -90,7 +90,7 @@ Create an OIDC application for Decant in your identity provider's admin console 
 
     For this configuration, register `https://decant.example.com/api/v1/auth/company/callback` as the redirect URI at your provider. To offer multiple providers side by side, add more objects to `oidc_providers`, each with its own unique `id` and `issuer`.
 
-3. Restart Decant so it loads the new configuration. If a field is invalid or the environment variable named by `client_secret_env` is empty, Decant refuses to start and prints the field or variable name in its startup error.
+3. Restart Decant so it loads the new configuration. If a field is invalid or the environment variable named by `client_secret_env` is empty, Decant refuses to start and prints an error.
 
     A provider outage does not stop Decant from starting. Decant runs discovery in the background and retries failures after 1 second, doubling the wait up to 1 minute.
 
@@ -146,7 +146,7 @@ Use these role names as values in `role_map` and `default_role`:
 
 ### Optionally restrict local password sign-in
 
-Only after confirming that both a provider Admin sign-in and your local break-glass Admin sign-in work, you can disable passwords for non-break-glass local accounts by calling `PUT /api/v1/local-sign-in` as an Admin:
+Only after confirming that both a provider Admin sign-in and your local break-glass Admin sign-in work, you can disable passwords for non-break-glass local accounts by calling `PUT /api/v1/local-sign-in` as an Admin, [with an API token](#manage-provider-accounts-groups-and-roles):
 
 ```json
 {"mode": "break_glass_only"}
@@ -162,7 +162,7 @@ To allow all local accounts to sign in with passwords again, send `{"mode": "all
 - **Users with no assigned role:** If no claim value matches `role_map`, `default_role` is unset, and no Admin has manually granted a role, sign-in still succeeds and the web console displays **No role assigned**. To restrict who can sign in at all, limit application access inside your identity provider.
 - **Managing accounts through the API:** Provider accounts have no Decant password, cannot be marked as break-glass Admins, do not appear on the **Local users** page in the web console, and cannot be deleted. Manage them as an Admin through the management API, using an API token created under **Personal tokens** and sent as `Authorization: Bearer <token>`:
     - Call `GET /api/v1/users` (without `local=true`) to list all user accounts, including provider accounts. The `roles` list shows only roles an Admin granted in Decant, not roles mapped from provider claims, so a provider user can appear to have no roles; to see effective roles, that person opens `GET /api/v1/me` while signed in.
-    - Call `PATCH /api/v1/users/{name}` using the full prefixed name (such as `PATCH /api/v1/users/company:alex`) to change an account after its first sign-in. Send `{"roles": ["developer"]}` to grant roles; the list replaces all roles granted in Decant and leaves roles mapped from claims alone. Send `{"disabled": true}` to disable the account, or `{"disabled": false}` to re-enable it.
+    - Call `PATCH /api/v1/users/{name}` using the full prefixed name, URL-encoded (such as `PATCH /api/v1/users/company:alex`) to change an account after its first sign-in. Send `{"roles": ["developer"]}` to grant roles; the list replaces all roles granted in Decant and leaves roles mapped from claims alone. Send `{"disabled": true}` to disable the account, or `{"disabled": false}` to re-enable it.
 - **Immediate access revocation:** Disabling an account in Decant immediately ends its active sessions and blocks all of its personal pull tokens and API tokens (see [revoke access by disabling or deleting the account](hardening.md#revoke-access-by-disabling-or-deleting-the-account)). Disabling the person only at the identity provider does **not** end existing Decant sessions or personal tokens—they keep working until their lifetimes expire. For immediate cut-off, disable the account in Decant as well.
 
 ## Understand session and token lifetimes
@@ -190,5 +190,5 @@ Note that `provider_unavailable` and `unknown_provider` appear in `/sign-in?erro
 | `disabled` | The account is disabled in Decant. | If access should be restored, re-enable it as an Admin with `PATCH /api/v1/users/{name}` and `{"disabled": false}`. |
 | `provider_unavailable` | Decant has not finished reading the provider's discovery document and signing keys. | Check `GET /api/v1/sign-in-options` and `identity: provider unavailable` in the logs. Verify outbound HTTPS, no HTTP redirects, exact `issuer` matching, and 2048–8192-bit RSA keys in the JWKS. |
 | `unknown_provider` | The provider `id` is not present in `config.json`. | Check the `id` in `config.json` and the callback URI at the provider, then reload the sign-in page if a provider was removed. |
-| `rate_limited` | 20 failed sign-ins from one client address within 15 minutes (shared with password sign-in). | Wait for the 15-minute window to reset and review `sign_in_failed` events. Behind a reverse proxy, set `trusted_proxies` (see [configure the reverse proxy](hardening.md#configure-the-reverse-proxy)) so all users do not share the proxy's single IP address. |
+| `rate_limited` | 20 failed sign-ins from one IPv4 address or IPv6 `/64` network within 15 minutes (shared with password sign-in). | Wait for the 15-minute window to reset and review `sign_in_failed` events. Behind a reverse proxy, set `trusted_proxies` (see [configure the reverse proxy](hardening.md#configure-the-reverse-proxy)) so all users do not share the proxy's single IP address. |
 | `internal_error` | An unexpected error occurred inside Decant. It is neither logged nor audited. | Try again. If it repeats, check that Decant's database is healthy and its disk is not full. |
