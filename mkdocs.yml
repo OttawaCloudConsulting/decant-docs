@@ -47,6 +47,7 @@ nav:
   - How Decant works: architecture.md
   - Operations:
       - Container images and Helm: registry.md
+      - Single sign-on (OIDC): sign-in.md
       - Client cutover: cutover.md
       - Alerts: alerts.md
       - Audit history: audit-history.md
