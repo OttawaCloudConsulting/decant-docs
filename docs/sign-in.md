@@ -15,10 +15,31 @@ Package clients do not use OIDC directly. After signing in to Decant, a person w
 Set up local emergency access before connecting an identity provider, so an administrator can still reach Decant if the provider is unavailable or misconfigured:
 
 1. **Bootstrap the first local Admin and confirm a break-glass Admin.** Complete **bootstrap** (creating the first local Admin with a one-time bootstrap token) using [initial local setup](container.md#set-up-local-access). Immediately mark a local Admin as a **break-glass Admin**—a local emergency administrator account that can still sign in with a password even when local password sign-in is restricted—and confirm that account can sign in, following [mark a break-glass Admin right after bootstrap](hardening.md#mark-a-break-glass-admin-right-after-bootstrap).
-2. **Register Decant at your identity provider** using the requirements in the next section.
+2. **Register Decant at your identity provider** using [the requirements below](#register-decant-at-your-identity-provider).
 3. **Set the client secret environment variable, update `config.json`, and restart Decant.** Decant refuses to start if the environment variable holding the secret is empty.
 4. **Verify discovery and sign in as a test user** to confirm account naming, group import, and role permissions.
 5. **Optionally restrict local password sign-in** to break-glass Admins only, after confirming that both provider Admin sign-in and break-glass Admin sign-in work.
+
+## Supported identity providers
+
+Decant supports any OpenID Connect provider that meets the [registration requirements](#register-decant-at-your-identity-provider); it has no provider-specific code. The providers below meet them when set up as shown, according to their published documentation. If yours is not listed, check it against the same requirements.
+
+| Provider | `issuer` | `scopes` | `username_claim` | `roles_claim` | Set at the provider |
+| --- | --- | --- | --- | --- | --- |
+| [Amazon Cognito](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-app-idp-settings.html) | `https://cognito-idp.<region>.amazonaws.com/<user-pool-id>` | None | `cognito:username` | `cognito:groups` | Create the app client with a client secret; you cannot add one later. |
+| [Auth0](https://auth0.com/docs/get-started/applications/application-settings) | `https://<your-domain>/` | `email` | `email` | A namespaced claim, such as `https://decant.example.com/roles` | Set client authentication to **Client Secret (Basic)** and the signature algorithm to `RS256`. Add roles to the ID token with a [post-login Action](https://auth0.com/docs/manage-users/access-control/sample-use-cases-actions-with-authorization); Auth0 restricts the plain names `groups` and `roles`. |
+| [Authelia](https://www.authelia.com/integration/openid-connect/openid-connect-1.0-claims/) | `https://<authelia-host>` | `profile`, `groups` | `preferred_username` | `groups` | Give the client a `claims_policy` whose `id_token` list includes `preferred_username` and `groups`. By default they are only in userinfo. |
+| [authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) | `https://<authentik-host>/application/o/<application-slug>/` | `profile` | `preferred_username` | `groups` | Select an RSA signing key; without one, authentik signs with `HS256`. Keep **Include claims in id_token** on. |
+| [Dex](https://dexidp.io/docs/configuration/custom-scopes-claims-clients/) | The `issuer` value in Dex's configuration | `profile`, `groups` | `preferred_username` | `groups` | Check that your connector supplies a preferred username and groups; not all do. |
+| [GitLab](https://docs.gitlab.com/integration/openid_connect_provider/) | `https://gitlab.com` or your instance's URL | None | `sub` | `groups_direct` | Enable the `openid` scope on the application. `groups_direct` holds full paths of direct memberships only; `groups` is only in userinfo. `sub` is the numeric user ID, used because people can change their GitLab username. |
+| [Google](https://developers.google.com/identity/openid-connect/openid-connect) | `https://accounts.google.com` | `email` | `email` | None available | Set the [audience](https://support.google.com/cloud/answer/15549945) to **Internal** to admit only your organization. Google sends no groups, so grant roles in Decant or set `default_role`. |
+| [Keycloak](https://www.keycloak.org/docs/latest/server_admin/) | `https://<keycloak-host>/realms/<realm>` | `profile` | `preferred_username` | `groups` | Turn on **Client authentication**. Add a **Group Membership** mapper with claim name `groups` and **Add to ID token** on. With **Full group path** on, values start with `/`, so `role_map` keys must too. |
+| [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc) | `https://login.microsoftonline.com/<tenant-id>/v2.0` | `profile` | `preferred_username`, or `oid` for a value that never changes | `roles` | Use your tenant ID, not `common` or `organizations`. Define [app roles](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-app-roles-in-apps) and assign people or groups to them. The optional `groups` claim holds object IDs by default and is left out for people in more than 200 groups. |
+| [Okta](https://developer.okta.com/docs/guides/customize-tokens-groups-claim/main/) | `https://<your-okta-domain>` | `profile`, `groups` | `preferred_username` | `groups` | Add a `groups` claim filter to the application's ID token. These values are for the org authorization server; a custom authorization server has its own issuer and claim settings. |
+
+Where the table shows a group claim in `roles_claim`, you can use the same claim for `groups_claim`.
+
+**Limit who can sign in.** Decant creates an account for everyone the provider lets sign in. If the provider accepts people outside your organization, as GitLab.com, an external Google audience, or any provider with open sign-up can, restrict the application at the provider where possible, and do not set `default_role`: it would give a role to all of them.
 
 ## Register Decant at your identity provider
 
@@ -35,13 +56,13 @@ Create an OIDC application for Decant in your identity provider's admin console 
   `<public_url>` is the Hypertext Transfer Protocol Secure (HTTPS) Uniform Resource Locator (URL) where browsers reach the management listener, and `<id>` is the provider identifier you choose in `config.json`. For the example configuration below, the redirect URI is `https://decant.example.com/api/v1/auth/company/callback`. Enable exact or strict redirect URI matching if your provider offers it.
 - **Discovery document and exact issuer:** The provider must publish an OIDC discovery document at `<issuer without trailing slash>/.well-known/openid-configuration`. Copy the `"issuer"` field from that document verbatim into Decant's `issuer` setting, including whether or not it ends with a trailing slash.
 - **ID token signing with `RS256`:** Decant verifies ID tokens—the signed assertions carrying user attributes—only when signed with `RS256`, which uses Rivest-Shamir-Adleman (RSA) keys and SHA-256. Keys must be 2048 to 8192 bits and published at the provider's JSON Web Key Set (JWKS) URL. Decant refuses every other signing algorithm, including `HS256` (shared-secret signing). Some providers default to `HS256` until an administrator selects an RSA signing key, so verify this setting before testing.
-- **Claims in the ID token:** Decant reads user attributes (**claims**) only from the ID token; it never calls the provider's userinfo endpoint. Configure your provider so the username claim and any group or role claims you need appear directly in the ID token. Scope and claim names differ between providers—check your provider's documentation to see which scopes release group claims and whether the username is emitted in `preferred_username`.
+- **Claims in the ID token:** Decant reads user attributes (**claims**) only from the ID token; it never calls the provider's userinfo endpoint. Configure your provider so the username claim and any group or role claims you need appear directly in the ID token. Claim names in `config.json` match top-level ID token claims exactly, so Decant cannot read a nested claim such as Keycloak's `realm_access.roles`. Group and role claims must be a string or a list of strings. Scope and claim names differ between providers; see [supported identity providers](#supported-identity-providers).
 - **HTTPS endpoints and outbound access:** The `issuer`, authorization, token, and JWKS URLs must all use HTTPS (plain HTTP is allowed only to a loopback Internet Protocol (IP) address for local testing). The Decant server itself—not only users' browsers—must have outbound HTTPS access to the discovery, token, and JWKS URLs. Decant does not follow HTTP redirects on those requests.
 
 ## Configure Decant
 
 1. Provide the client secret to the Decant container in an environment variable, such as `DECANT_COMPANY_CLIENT_SECRET`. Do not put the secret value itself in `config.json`.
-2. Add the top-level `public_url` and `oidc_providers` keys to your existing `config.json` (this example shows only the keys to add, not a complete configuration file):
+2. Add the top-level `public_url` and `oidc_providers` keys to your existing `config.json` (this example shows only the keys to add, not a complete configuration file). Take `issuer`, `scopes`, and the claim names from [supported identity providers](#supported-identity-providers) or your provider's documentation:
 
    ```json
    {
