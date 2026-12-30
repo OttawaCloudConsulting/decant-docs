@@ -16,25 +16,28 @@ Decant reads vulnerability advisory data from three sources, and only these thre
 
 | Source | How Decant gets it | Update schedule | Used for |
 |---|---|---|---|
-| Open Source Vulnerabilities (OSV) | Downloaded from `https://osv-vulnerabilities.storage.googleapis.com` by default (`osv.base_url`) | Every 10 minutes by default (`osv.poll_interval`) | npm, Python Package Index (PyPI), Maven, and NuGet policy checks and console views |
+| Open Source Vulnerabilities (OSV) | Downloaded from `https://osv-vulnerabilities.storage.googleapis.com` by default (`osv.base_url`) | Every 10 minutes by default (`osv.poll_interval`) | npm, Python Package Index (PyPI), Maven, NuGet, and Go module policy checks and console views |
 | United States Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) catalog | Fetched on demand from `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` | Cached in memory for 1 hour; retries failures after 5 minutes | Console **Home** watchlist only (does not affect policy enforcement) |
 | Trivy vulnerability database | Read from a local cache directory you provide; Decant does not download it | Managed by you | Container image vulnerability scans |
 
 ### Open Source Vulnerabilities (OSV)
 
-Decant syncs OSV exports for four ecosystems: npm, PyPI, Maven, and NuGet. By default, it downloads them from `https://osv-vulnerabilities.storage.googleapis.com` every 10 minutes. On the server, you can change the base address with `osv.base_url` and the sync interval with `osv.poll_interval` (for example, `"10m"`). See [Harden a Decant deployment](hardening.md#use-https-for-all-upstreams-and-advisory-feeds) for Hypertext Transfer Protocol Secure (HTTPS) transport guidance.
+Decant syncs OSV exports for five ecosystems: npm, PyPI, Maven, NuGet, and Go (from the `Go` export directory at `https://osv-vulnerabilities.storage.googleapis.com/Go/`, using the 24-hour default `max_data_age` freshness limit). By default, it downloads them from `https://osv-vulnerabilities.storage.googleapis.com` every 10 minutes. On the server, you can change the base address with `osv.base_url` and the sync interval with `osv.poll_interval` (for example, `"10m"`). See [Harden a Decant deployment](hardening.md#use-https-for-all-upstreams-and-advisory-feeds) for Hypertext Transfer Protocol Secure (HTTPS) transport guidance.
 
 Each OSV record keeps the terms of the upstream database named by its identifier prefix. OSV publishes the full list of upstream sources and their licences at [osv.dev data sources](https://google.github.io/osv.dev/data/). Decant recognizes these OSV prefixes, using Creative Commons Attribution 4.0 (`CC-BY-4.0`), Apache License, Version 2.0 (`Apache-2.0`), and Creative Commons Zero 1.0 (`CC0-1.0`) licences as recorded for each database:
 
 | Prefix | Source database | Licence |
 |---|---|---|
 | `GHSA-` | [GitHub Advisory Database](https://github.com/advisories) | `CC-BY-4.0` |
+| `GO-` | [Go Vulnerability Database](https://pkg.go.dev/vuln/) (maintained by the Go security team at [golang/vulndb](https://github.com/golang/vulndb)) | `CC-BY-4.0` |
 | `MAL-` | [Open Source Security Foundation (OpenSSF) Malicious Packages](https://github.com/ossf/malicious-packages) | `Apache-2.0` |
 | `PYSEC-` | [Python Packaging Authority (PyPA) Advisory Database](https://github.com/pypa/advisory-database) | `CC-BY-4.0` |
 | `OSV-` | [OSS-Fuzz vulnerabilities](https://github.com/google/oss-fuzz-vulns) | `CC-BY-4.0` |
 | `GRADLE-` | [Gradle Advisory Database](https://github.com/gradle/advisory-database) | `Apache-2.0` |
 | `GSD-` | [Global Security Database](https://github.com/cloudsecurityalliance/gsd-database) | `CC0-1.0` |
 | `EEF-` | [Erlang Ecosystem Foundation CNA](https://cna.erlef.org/) (Common Vulnerabilities and Exposures (CVE) Numbering Authority) | `CC-BY-4.0` |
+
+In the OSV `Go` export (10,110 active records in the 2026-12-30 snapshot), records use three prefixes: `GHSA-` (which carries GitHub's `database_specific.severity` ratings), `GO-` (from the Go Vulnerability Database, which carries no GitHub severity rating, so `GO-` records without a matching `GHSA-` advisory are **Unrated** in Decant), and `MAL-` (classified as malware from OpenSSF Malicious Packages).
 
 ### CISA Known Exploited Vulnerabilities (KEV) catalog
 
@@ -58,7 +61,11 @@ Each Trivy finding keeps the terms of the upstream data source that Trivy names 
 
 ### Other network connections
 
-In addition to advisory feeds, Decant contacts the upstream package and container registries you configure (or the five public registries in Decant Desktop) to fetch requested artifacts and metadata. Decant Desktop also contacts GitHub for app updates—checking for and downloading updates on macOS and Linux, and checking for updates on Windows (where you upgrade manually with the installer). See [Storage and data sources](desktop.md#storage-and-data-sources) for macOS, [Local access and data sources](desktop-linux.md#local-access-and-data-sources) for Linux, and [Local access and data sources](desktop-windows.md#local-access-and-data-sources) for Windows.
+In addition to advisory feeds, Decant contacts the upstream package and container registries you configure (or the six public registries in Decant Desktop) to fetch requested artifacts and metadata.
+
+For Go modules, Decant fetches version lists, `.info`, `.mod`, `.zip`, and `@latest` responses from the configured module proxy: Decant Desktop defaults to `https://proxy.golang.org/`, whereas Decant Server has no built-in repository defaults and requires an explicit `repositories[].upstream` address. `proxy.golang.org` is the Go module mirror provided by the Go team and run by Google; module authors publish modules by tagging their own source repositories. For large `.zip` archives, the proxy may redirect to signed addresses under `https://storage.googleapis.com/proxy-golang-org-prod/`. Decant follows at most one HTTPS redirect to that address prefix without forwarding request headers, and redacts query parameters from logs and errors. Module checksums come from `https://sum.golang.org`, which the `go` command contacts directly because Decant answers `/sumdb/` requests with Hypertext Transfer Protocol (HTTP) `404`.
+
+Decant Desktop also contacts GitHub for app updates—checking for and downloading updates on macOS and Linux, and checking for updates on Windows (where you upgrade manually with the installer). See [Storage and data sources](desktop.md#storage-and-data-sources) for macOS, [Local access and data sources](desktop-linux.md#local-access-and-data-sources) for Linux, and [Local access and data sources](desktop-windows.md#local-access-and-data-sources) for Windows.
 
 ## How Decant credits advisory sources
 
@@ -91,11 +98,11 @@ If you copy, export, or republish advisory text from Decant—for example, when 
 
 Packages, container images, and Helm charts that Decant caches and serves keep their own licences. Decant does not alter or relicense them.
 
-When you run Decant and serve cached artifacts to other people, teams, or build machines, **you**—not the Decant project—are the party redistributing those packages. Before serving cached packages to other consumers, check the upstream registry terms and permissions for every registry you configure (such as npm, PyPI, Maven Central, NuGet, Docker Hub, or private registries) as well as the licences of the packages themselves.
+When you run Decant and serve cached artifacts to other people, teams, or build machines, **you**—not the Decant project—are the party redistributing those packages. Before serving cached packages to other consumers, check the upstream registry terms and permissions for every registry you configure (such as npm, PyPI, Maven Central, NuGet, the Go module mirror at `proxy.golang.org`, Docker Hub, or private registries) as well as the licences of the packages themselves.
 
 ## Trademarks and non-affiliation
 
-Trivy, npm, PyPI, Maven, NuGet, Docker, Helm, and other product and service names mentioned in Decant and in this documentation are the trademarks of their respective owners. They are used only to identify compatible software and services. Their owners do not sponsor, affiliate with, or endorse Decant or this documentation.
+Trivy, npm, PyPI, Maven, NuGet, Go, Docker, Helm, and other product and service names mentioned in Decant and in this documentation are the trademarks of their respective owners. They are used only to identify compatible software and services. Their owners do not sponsor, affiliate with, or endorse Decant or this documentation.
 
 ## Full notices and licence files
 

@@ -31,6 +31,54 @@ On upgrade, identity migration 9 creates the table of reserved usernames automat
 
 To let people sign in through an external identity provider after local setup, see [OpenID Connect sign-in](sign-in.md).
 
+## Add a package repository
+
+Decant Server has no built-in repository defaults. Every repository you want the gateway to serve must be declared in `repositories` inside `/etc/decant/config.json` with its `id`, `ecosystem`, and `upstream`. The gateway serves package repositories—npm, Python Package Index (PyPI), Maven, NuGet, Go modules, and index-mode Helm—under `/<id>/`, while Open Container Initiative (OCI) container image repositories and OCI-mode Helm charts are served under `/v2/<id>/`.
+
+### Go modules
+
+Add an entry to `repositories` in `config.json`:
+
+```json
+{
+  "id": "go",
+  "ecosystem": "go",
+  "upstream": "https://proxy.golang.org/"
+}
+```
+
+Issue a repository-scoped pull token for the Go repository and configure Go clients over Hypertext Transfer Protocol Secure (HTTPS) using `~/.netrc` (`_netrc` on Windows) rather than embedding credentials in the `GOPROXY` Uniform Resource Locator (URL):
+
+```text
+machine packages.example.org
+login __token__
+password <token>
+```
+
+Restrict the file permissions on `~/.netrc` to your user (for example, `chmod 600 ~/.netrc`), then point `GOPROXY` at Decant alone:
+
+```sh
+export GOPROXY=https://packages.example.org/go/
+```
+
+Keep three Go client details in mind:
+
+- Go reads `.netrc` only for HTTPS requests, never plain Hypertext Transfer Protocol (HTTP).
+- Go 1.27.5 matches the `machine` entry against the host, including `:port` when the gateway runs on a non-default port (for example, `machine packages.example.org:8443`).
+- Never place a pull token in the `GOPROXY` URL, and do not append `|direct` (which tells `go` to bypass Decant and fetch directly from source repositories on proxy errors).
+
+## Plan memory and disk
+
+Each configured ecosystem backed by Open Source Vulnerabilities (OSV)—`npm`, `PyPI`, `Maven`, `NuGet`, and `Go`—adds advisory records to the SQLite database; Decant Server skips OSV source creation for OCI and Helm repositories. Downloaded package archives and artifacts are cached in `blob_dir`. The table below records measured Decant Server resource usage on Linux `x86_64` (`go1.27.5`, 10 samples).
+
+| Ecosystem | Advisory database growth | Post-sync heap usage after initial load | Peak resident set size (RSS) during client run |
+| --- | --- | --- | --- |
+| `go` (Go modules) | `4.39 MiB` (`4.391 MiB` / `4,603,904` bytes) for the full OSV `Go` export (10,299 records, 13.4 MB `all.zip`) | `40.1 MiB` measured post-sync heap usage (maximum `HeapInuse` sampled after each sync completes: `40.05 MiB` in `BenchmarkPerfOSVGoFirstLoad`; first load time `127.1 ms`) | `76.2 MiB` median (`76.24 MiB` across 10 cold 109-module `go mod download` runs); `84.1 MiB` (`88,195,072` bytes) in a single observation started concurrently with the initial advisory load (`client-during-load.txt`, `feed=unavailable`) |
+
+**Measurement method:** Offline recorded upstream and pinned OSV `Go` snapshot served locally via `scripts/load-runner`, measuring peak process RSS across 10 fresh-cache rounds of the 109-module `go mod download` workload (~`95 MiB` / `94.88 MiB` across 109 `.zip` archives, `99,487,698` bytes total) and SQLite database growth via `BenchmarkPerfOSVGoFirstLoad`.
+
+Plan `blob_dir` disk capacity separately for the distinct module archives your teams pull, because Decant does not evict cached blobs automatically. See [isolate and monitor the blob cache volume](hardening.md#isolate-and-monitor-the-blob-cache-volume).
+
 ## Automatic releases
 
 Pull requests build and smoke-test a disposable image. Each push to `main`, including a PR merge, queues a release. GitHub Actions checks Go (tests and `govulncheck`), licences, the committed console build and the pushed commits for secrets (gitleaks) before publishing. Only the publish job has write access to Git tags and packages.
