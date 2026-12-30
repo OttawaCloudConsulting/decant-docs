@@ -4,7 +4,7 @@ icon: decant/shield
 
 # Configure OpenID Connect sign-in
 
-Decant is a self-hosted package gateway—a proxy between package clients and upstream registries that enforces policy. A shared Decant server exposes two separate network listeners: the **gateway listener** (`listen.gateway`), where package clients such as `npm`, `pip`, and Docker pull packages, and the **management listener** (`listen.api`), which serves the web console and management Application Programming Interface (API).
+Decant is a self-hosted package gateway—a proxy between package clients and upstream registries that enforces policy. A shared Decant server exposes two separate network listeners: the **gateway listener** (`listen.gateway`), where package clients such as `npm`, `pip`, and Docker pull packages, and the **management listener** (`listen.api`), which serves the web console and management API.
 
 You can connect one or more OpenID Connect (OIDC) identity providers side by side so people sign in to the web console and management API with their organization accounts. OIDC providers are configured in `config.json` (at `/etc/decant/config.json` by default in the Linux container), and changes take effect after a server restart.
 
@@ -26,38 +26,40 @@ Decant supports any OpenID Connect provider that meets the [registration require
 
 | Provider | `issuer` | `scopes` | `username_claim` | `roles_claim` | Set at the provider |
 | --- | --- | --- | --- | --- | --- |
-| [Amazon Cognito](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-app-idp-settings.html) | `https://cognito-idp.<region>.amazonaws.com/<user-pool-id>` | None | `cognito:username` | `cognito:groups` | Create the app client with a client secret; you cannot add one later. |
-| [Auth0](https://auth0.com/docs/get-started/applications/application-settings) | `https://<your-domain>/` | `email` | `email` | A namespaced claim, such as `https://decant.example.com/roles` | Set client authentication to **Client Secret (Basic)** and the signature algorithm to `RS256`. Add roles to the ID token with a [post-login Action](https://auth0.com/docs/manage-users/access-control/sample-use-cases-actions-with-authorization); Auth0 restricts the plain names `groups` and `roles`. |
+| [Amazon Cognito](https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-client-apps.html) | `https://cognito-idp.<region>.amazonaws.com/<user-pool-id>`, or `https://issuer-cognito-idp.…` if your pool uses the updated issuer | None | `cognito:username` | `cognito:groups` | Add a domain to the user pool. Create the app client with a client secret (you cannot add one later), the authorization code grant, and the `openid` scope. Turn off **Store secret in AWS Secrets Manager**: it rotates the secret, and Decant reads the secret only at startup. |
+| [Auth0](https://auth0.com/docs/get-started/applications/credentials) | `https://<your-domain>/` | None | `sub` | A namespaced claim, such as `https://decant.example.com/roles` | Set client authentication to **Client Secret (Basic)** and the signature algorithm to `RS256`. Add roles to the ID token with a [post-login Action](https://auth0.com/docs/manage-users/access-control/sample-use-cases-actions-with-authorization); Auth0 restricts the plain names `groups` and `roles`. |
 | [Authelia](https://www.authelia.com/integration/openid-connect/openid-connect-1.0-claims/) | `https://<authelia-host>` | `profile`, `groups` | `preferred_username` | `groups` | Give the client a `claims_policy` whose `id_token` list includes `preferred_username` and `groups`. By default they are only in userinfo. |
 | [authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/) | `https://<authentik-host>/application/o/<application-slug>/` | `profile` | `preferred_username` | `groups` | Select an RSA signing key; without one, authentik signs with `HS256`. Keep **Include claims in id_token** on. |
 | [Dex](https://dexidp.io/docs/configuration/custom-scopes-claims-clients/) | The `issuer` value in Dex's configuration | `profile`, `groups` | `preferred_username` | `groups` | Check that your connector supplies a preferred username and groups; not all do. |
 | [GitLab](https://docs.gitlab.com/integration/openid_connect_provider/) | `https://gitlab.com` or your instance's URL | None | `sub` | `groups_direct` | Enable the `openid` scope on the application. `groups_direct` holds full paths of direct memberships only; `groups` is only in userinfo. `sub` is the numeric user ID, used because people can change their GitLab username. |
-| [Google](https://developers.google.com/identity/openid-connect/openid-connect) | `https://accounts.google.com` | `email` | `email` | None available | Set the [audience](https://support.google.com/cloud/answer/15549945) to **Internal** to admit only your organization. Google sends no groups, so grant roles in Decant or set `default_role`. |
-| [Keycloak](https://www.keycloak.org/docs/latest/server_admin/) | `https://<keycloak-host>/realms/<realm>` | `profile` | `preferred_username` | `groups` | Turn on **Client authentication**. Add a **Group Membership** mapper with claim name `groups` and **Add to ID token** on. With **Full group path** on, values start with `/`, so `role_map` keys must too. |
+| [Google](https://developers.google.com/identity/openid-connect/openid-connect) | `https://accounts.google.com` | `email` | `email` | None available | Set the [audience](https://support.google.com/cloud/answer/15549945) to **Internal** to admit only your organization; otherwise use `sub` as `username_claim`. Google sends no groups, so leave out `groups_claim`, `roles_claim`, and `role_map`, then [grant roles in Decant](#manage-provider-accounts-groups-and-roles) or set `default_role`. |
+| [Keycloak](https://www.keycloak.org/docs/latest/server_admin/) | `https://<keycloak-host>/realms/<realm>` | `profile` | `preferred_username` | `groups` | Turn on **Client authentication**. Add a **Group Membership** mapper with claim name `groups` and **Add to ID token** on. With **Full group path** on, values start with `/`, so `role_map` keys and group names in policy rules must too. |
 | [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc) | `https://login.microsoftonline.com/<tenant-id>/v2.0` | `profile` | `preferred_username`, or `oid` for a value that never changes | `roles` | Use your tenant ID, not `common` or `organizations`. Define [app roles](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-app-roles-in-apps) and assign people or groups to them. The optional `groups` claim holds object IDs by default and is left out for people in more than 200 groups. |
-| [Okta](https://developer.okta.com/docs/guides/customize-tokens-groups-claim/main/) | `https://<your-okta-domain>` | `profile`, `groups` | `preferred_username` | `groups` | Add a `groups` claim filter to the application's ID token. These values are for the org authorization server; a custom authorization server has its own issuer and claim settings. |
+| [Okta](https://developer.okta.com/docs/guides/customize-tokens-groups-claim/main/) | `https://<your-okta-domain>` | `profile`, `groups` | `preferred_username` | `groups` | Add a `groups` claim filter to the application's ID token, and keep it narrow: Okta refuses the request if more than 100 groups match. These values are for the org authorization server; a custom authorization server has its own issuer and claim settings. |
 
 Where the table shows a group claim in `roles_claim`, you can use the same claim for `groups_claim`.
 
-**Limit who can sign in.** Decant creates an account for everyone the provider lets sign in. If the provider accepts people outside your organization, as GitLab.com, an external Google audience, or any provider with open sign-up can, restrict the application at the provider where possible, and do not set `default_role`: it would give a role to all of them.
+**Limit who can sign in.** Decant creates an account for everyone the provider lets sign in. If the provider accepts people outside your organization, as GitLab.com, an external Google audience, or any provider with open sign-up can, restrict the application at the provider where possible, and do not set `default_role`: it would give a role to all of them. Decant does not check whether an email address is verified, so use `email` as `username_claim` only where your organization controls the addresses.
+
+**Map roles only from groups you control.** Anyone in a group that `role_map` maps to `admin` becomes a Decant Admin. Use only groups or role values whose names and membership your organization controls.
 
 ## Register Decant at your identity provider
 
 Create an OIDC application for Decant in your identity provider's admin console and verify each requirement below.
 
-- **Authorization code flow with Proof Key for Code Exchange (PKCE):** Decant uses the OIDC authorization code flow with PKCE and the `S256` challenge method, which hashes a one-time verifier using Secure Hash Algorithm 256-bit (SHA-256).
-- **Confidential client with a client secret:** Register Decant as a confidential client with a non-empty client secret. Decant authenticates to the provider's token endpoint with Hypertext Transfer Protocol (HTTP) Basic authentication (`client_secret_basic`).
-- **Redirect Uniform Resource Identifier (URI):** Register the callback address where the provider sends the browser after sign-in:
+- **Authorization code flow with Proof Key for Code Exchange (PKCE):** Decant uses the OIDC authorization code flow with PKCE and the `S256` challenge method.
+- **Confidential client with a client secret:** Register Decant as a confidential client with a non-empty client secret. Decant authenticates to the provider's token endpoint with HTTP Basic authentication (`client_secret_basic`).
+- **Redirect URI:** Register the callback address where the provider sends the browser after sign-in:
 
   ```text
   <public_url>/api/v1/auth/<id>/callback
   ```
 
-  `<public_url>` is the Hypertext Transfer Protocol Secure (HTTPS) Uniform Resource Locator (URL) where browsers reach the management listener, and `<id>` is the provider identifier you choose in `config.json`. For the example configuration below, the redirect URI is `https://decant.example.com/api/v1/auth/company/callback`. Enable exact or strict redirect URI matching if your provider offers it.
+  `<public_url>` is the HTTPS URL where browsers reach the management listener, and `<id>` is the provider identifier you choose in `config.json`. For the example configuration below, the redirect URI is `https://decant.example.com/api/v1/auth/company/callback`. Enable exact or strict redirect URI matching if your provider offers it.
 - **Discovery document and exact issuer:** The provider must publish an OIDC discovery document at `<issuer without trailing slash>/.well-known/openid-configuration`. Copy the `"issuer"` field from that document verbatim into Decant's `issuer` setting, including whether or not it ends with a trailing slash.
-- **ID token signing with `RS256`:** Decant verifies ID tokens—the signed assertions carrying user attributes—only when signed with `RS256`, which uses Rivest-Shamir-Adleman (RSA) keys and SHA-256. Keys must be 2048 to 8192 bits and published at the provider's JSON Web Key Set (JWKS) URL. Decant refuses every other signing algorithm, including `HS256` (shared-secret signing). Some providers default to `HS256` until an administrator selects an RSA signing key, so verify this setting before testing.
+- **ID token signing with `RS256`:** Decant verifies ID tokens—the signed assertions carrying user attributes—only when signed with `RS256`. The RSA keys must be 2048 to 8192 bits and published at the provider's JSON Web Key Set (JWKS) URL. Decant refuses every other signing algorithm, including `HS256` (shared-secret signing). Some providers default to `HS256` until an administrator selects an RSA signing key, so verify this setting before testing.
 - **Claims in the ID token:** Decant reads user attributes (**claims**) only from the ID token; it never calls the provider's userinfo endpoint. Configure your provider so the username claim and any group or role claims you need appear directly in the ID token. Claim names in `config.json` match top-level ID token claims exactly, so Decant cannot read a nested claim such as Keycloak's `realm_access.roles`. Group and role claims must be a string or a list of strings. Scope and claim names differ between providers; see [supported identity providers](#supported-identity-providers).
-- **HTTPS endpoints and outbound access:** The `issuer`, authorization, token, and JWKS URLs must all use HTTPS (plain HTTP is allowed only to a loopback Internet Protocol (IP) address for local testing). The Decant server itself—not only users' browsers—must have outbound HTTPS access to the discovery, token, and JWKS URLs. Decant does not follow HTTP redirects on those requests.
+- **HTTPS endpoints and outbound access:** The `issuer`, authorization, token, and JWKS URLs must all use HTTPS (plain HTTP is allowed only to a loopback IP address for local testing). The Decant server itself—not only users' browsers—must have outbound HTTPS access to the discovery, token, and JWKS URLs. Decant does not follow HTTP redirects on those requests.
 
 ## Configure Decant
 
@@ -87,7 +89,7 @@ Create an OIDC application for Decant in your identity provider's admin console 
 
    For this configuration, register `https://decant.example.com/api/v1/auth/company/callback` as the redirect URI at your provider. To offer multiple providers side by side, add more objects to `oidc_providers`, each with its own unique `id` and `issuer`.
 
-3. Restart Decant so it loads the new configuration. If a required field is invalid or the environment variable named by `client_secret_env` is empty, Decant refuses to start and prints the field or variable name in its startup error.
+3. Restart Decant so it loads the new configuration. If a field is invalid or the environment variable named by `client_secret_env` is empty, Decant refuses to start and prints the field or variable name in its startup error.
 
    A provider outage does not stop Decant from starting. Decant runs discovery in the background and retries failures after 1 second, doubling the wait up to 1 minute.
 
@@ -139,7 +141,7 @@ Use these role names as values in `role_map` and `default_role`:
 
 5. **Review audit events.** The `developer` test account cannot see sign-in events, so sign in with an account that has the `security_analyst`, `policy_admin`, or `admin` role—the roles that grant the `explain_any` permission to view events for all accounts. Open **Audit trail** in the web console or call `GET /api/v1/audit`, and do not filter by account (leave the **Account** filter empty): `user_created` and sign-in events, whether successful or failed, do not store the account in the field that filter checks.
 
-   Confirm that Decant recorded `user_created` on the test user's first sign-in and `sign_in` on each successful sign-in. When a failed provider callback records `sign_in_failed`, the event includes the provider and reason, with error detail only for `provider_error`, `exchange_failed`, and `invalid_claims`; no event is recorded for `unknown_provider`, `provider_unavailable`, `rate_limited`, or a missing or unreadable sign-in cookie (one case of `unknown_state`).
+   Confirm that Decant recorded `user_created` on the test user's first sign-in and `sign_in` on each successful sign-in. For failed sign-ins, see [troubleshoot sign-in failures](#troubleshoot-sign-in-failures).
 
 ### Optionally restrict local password sign-in
 
@@ -159,7 +161,7 @@ To allow all local accounts to sign in with passwords again, send `{"mode": "all
 - **Users with no assigned role:** If no claim value matches `role_map`, `default_role` is unset, and no Admin has manually granted a role, sign-in still succeeds and the web console displays **No role assigned**. To restrict who can sign in at all, limit application access inside your identity provider.
 - **Managing accounts through the API:** Provider accounts have no Decant password, cannot be marked as break-glass Admins, do not appear on the **Local users** page in the web console, and cannot be deleted. Manage them as an Admin through the management API:
   - Call `GET /api/v1/users` (without `local=true`) to list all user accounts, including provider accounts. The `roles` list shows only roles an Admin granted in Decant, not roles mapped from provider claims, so a provider user can appear to have no roles; to see effective roles, that person opens `GET /api/v1/me` while signed in.
-  - Call `PATCH /api/v1/users/{name}` using the full prefixed name (such as `PATCH /api/v1/users/company:alex`) with `{"disabled": true}` to disable an account, or `{"disabled": false}` to re-enable it.
+  - Call `PATCH /api/v1/users/{name}` using the full prefixed name (such as `PATCH /api/v1/users/company:alex`) to change an account after its first sign-in. Send `{"roles": ["developer"]}` to grant roles; the list replaces all roles granted in Decant and leaves roles mapped from claims alone. Send `{"disabled": true}` to disable the account, or `{"disabled": false}` to re-enable it.
 - **Immediate access revocation:** Disabling an account in Decant immediately ends its active sessions and blocks all of its personal pull tokens and API tokens (see [revoke access by disabling or deleting the account](hardening.md#revoke-access-by-disabling-or-deleting-the-account)). Disabling the person only at the identity provider does **not** end existing Decant sessions or personal tokens—they keep working until their lifetimes expire. For immediate cut-off, disable the account in Decant as well.
 
 ## Understand session and token lifetimes
@@ -171,7 +173,7 @@ To allow all local accounts to sign in with passwords again, send `{"mode": "all
 
 ## Troubleshoot sign-in failures
 
-When a provider callback fails, Decant redirects the browser to `/sign-in?error=<code>` and shows a message in the web console. For server-side details, check the Decant server logs and any `sign_in_failed` audit event. When recorded, a callback's `sign_in_failed` event includes the provider and reason, plus error detail only for `provider_error`, `exchange_failed`, and `invalid_claims`; no event is written for `unknown_provider`, `provider_unavailable`, `rate_limited`, or a missing or unreadable sign-in cookie (one case of `unknown_state`).
+When a provider callback fails, Decant redirects the browser to `/sign-in?error=<code>` and shows a message in the web console. For server-side details, check the Decant server logs and any `sign_in_failed` audit event. When recorded, a callback's `sign_in_failed` event includes the provider and reason, plus error detail only for `provider_error`, `exchange_failed`, and `invalid_claims`; no event is written for `unknown_provider`, `provider_unavailable`, `rate_limited`, `internal_error`, or a missing or unreadable sign-in cookie (one case of `unknown_state`).
 
 Note that `provider_unavailable` and `unknown_provider` appear in `/sign-in?error=<code>` only when the condition occurs on the callback. If a browser requests `GET /api/v1/auth/<id>/start` before discovery finishes or with an unknown `id`, Decant answers directly with an API error instead of redirecting.
 
