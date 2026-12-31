@@ -33,7 +33,7 @@ To let people sign in through an external identity provider after local setup, s
 
 ## Add a package repository
 
-Decant Server has no built-in repository defaults. Every repository you want the gateway to serve must be declared in `repositories` inside `/etc/decant/config.json` with its `id`, `ecosystem`, and `upstream`. The gateway serves package repositories—npm, Python Package Index (PyPI), Maven, NuGet, Go modules, and index-mode Helm—under `/<id>/`, while Open Container Initiative (OCI) container image repositories and OCI-mode Helm charts are served under `/v2/<id>/`.
+Decant Server has no built-in repository defaults. Every repository you want the gateway to serve must be declared in `repositories` inside `/etc/decant/config.json` with its `id`, `ecosystem`, and `upstream`. The gateway serves package repositories—npm, Python Package Index (PyPI), Maven, NuGet, Go modules, Ruby gems, and index-mode Helm—under `/<id>/`, while Open Container Initiative (OCI) container image repositories and OCI-mode Helm charts are served under `/v2/<id>/`.
 
 ### Go modules
 
@@ -67,17 +67,51 @@ Keep three Go client details in mind:
 - Go 1.27.5 matches the `machine` entry against the host, including `:port` when the gateway runs on a non-default port (for example, `machine packages.example.org:8443`).
 - Never place a pull token in the `GOPROXY` URL, and do not append `|direct` (which tells `go` to bypass Decant and fetch directly from source repositories on proxy errors).
 
+### Ruby gems
+
+Add an entry to `repositories` in `config.json`:
+
+```json
+{
+  "id": "rubygems",
+  "ecosystem": "rubygems",
+  "upstream": "https://rubygems.org/"
+}
+```
+
+Decant serves the repository under `/<id>/` (for example, `https://packages.example.org/rubygems/`).
+
+Issue a repository-scoped pull token for the RubyGems repository, then configure Bundler to mirror `https://rubygems.org` to Decant and store the pull token in Bundler's configuration under the full mirror URL rather than in `Gemfile`:
+
+```sh
+bundle config set --local mirror.https://rubygems.org https://packages.example.org/rubygems/
+bundle config set --local https://packages.example.org/rubygems/ "__token__:<token>"
+```
+
+For a single command without modifying `.bundle/config`, set the mirror in the environment (paired with credentials in a private Bundler config file):
+
+```sh
+env 'BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/=https://packages.example.org/rubygems/' bundle install
+```
+
+Keep three Ruby client details in mind:
+
+- Keep pull tokens out of `Gemfile`, `Gemfile.lock`, and shell history.
+- Extra `source`, `git:`, or `path:` entries in a `Gemfile` bypass the `rubygems.org` mirror and do not pass through Decant.
+- For the `gem` command-line interface (CLI), pass `--clear-sources --source https://packages.example.org/rubygems/` so `gem` does not fall back to `https://rubygems.org/`.
+
 ## Plan memory and disk
 
-Each configured ecosystem backed by Open Source Vulnerabilities (OSV)—`npm`, `PyPI`, `Maven`, `NuGet`, and `Go`—adds advisory records to the SQLite database; Decant Server skips OSV source creation for OCI and Helm repositories. Downloaded package archives and artifacts are cached in `blob_dir`. The table below records measured Decant Server resource usage on Linux `x86_64` (`go1.27.5`, 10 samples).
+Each configured ecosystem backed by Open Source Vulnerabilities (OSV)—`npm`, `PyPI`, `Maven`, `NuGet`, `Go`, and `RubyGems`—adds advisory records to the SQLite database; Decant Server skips OSV source creation for OCI and Helm repositories. Downloaded package archives and artifacts are cached in `blob_dir`. The table below records measured Decant Server resource usage on Linux `x86_64` (`go1.27.5`, 10 samples), with Decant Desktop figures noted where measured.
 
 | Ecosystem | Advisory database growth | Post-sync heap usage after initial load | Peak resident set size (RSS) during client run |
 | --- | --- | --- | --- |
 | `go` (Go modules) | `4.39 MiB` (`4.391 MiB` / `4,603,904` bytes) for the full OSV `Go` export (10,299 records, 13.4 MB `all.zip`) | `40.1 MiB` measured post-sync heap usage (maximum `HeapInuse` sampled after each sync completes: `40.05 MiB` in `BenchmarkPerfOSVGoFirstLoad`; first load time `127.1 ms`) | `76.2 MiB` median (`76.24 MiB` across 10 cold 109-module `go mod download` runs); `84.1 MiB` (`88,195,072` bytes) in a single observation started concurrently with the initial advisory load (`client-during-load.txt`, `feed=unavailable`) |
+| `rubygems` (Ruby gems) | `3.238 MiB` average SQLite database growth per operation (fresh database including write-ahead log (WAL) and shared-memory (SHM) files) for the OSV `RubyGems` export (`all.zip` `5,502,179` bytes) | `23.98 MiB` measured post-sync heap usage (maximum `HeapInuse` sampled after each sync completes in `BenchmarkPerfOSVRubyGemsFirstLoad`; first load time `44.91 ms`) | `79.76 MiB` median for Decant Server across 10 `ruby-load` client replay runs (down `-19.8%` from `99.40 MiB` baseline); Decant Desktop measured `239.2 MiB` on Linux (down `-10.9%` from `268.6 MiB` baseline) and `170.3 MiB` on macOS (Apple M2 Max, down `-15.0%` from `200.3 MiB` baseline) |
 
-**Measurement method:** Offline recorded upstream and pinned OSV `Go` snapshot served locally via `scripts/load-runner`, measuring peak process RSS across 10 fresh-cache rounds of the 109-module `go mod download` workload (~`95 MiB` / `94.88 MiB` across 109 `.zip` archives, `99,487,698` bytes total) and SQLite database growth via `BenchmarkPerfOSVGoFirstLoad`.
+**Measurement method:** Offline recorded upstreams and pinned OSV snapshots served locally via `scripts/load-runner`, measuring peak process RSS across 10 fresh-cache rounds of each client workload—the 109-module `go mod download` workload (~`95 MiB` / `94.88 MiB` across 109 `.zip` archives, `99,487,698` bytes total) and the `ruby-load` `bundle cache --no-install` replay (`129` lockfile artifacts totaling `78,466,560` bytes out of `130` recorded `.gem` files totaling `78,893,056` bytes, including `bundler-4.1.4.gem`, across `489` total recorded files totaling `107.17 MiB` / `112,376,317` bytes)—and SQLite database growth via `BenchmarkPerfOSVGoFirstLoad` and `BenchmarkPerfOSVRubyGemsFirstLoad`.
 
-Plan `blob_dir` disk capacity separately for the distinct module archives your teams pull, because Decant does not evict cached blobs automatically. See [isolate and monitor the blob cache volume](hardening.md#isolate-and-monitor-the-blob-cache-volume).
+Plan `blob_dir` disk capacity separately for the distinct package and module archives your teams pull, because Decant does not evict cached blobs automatically. See [isolate and monitor the blob cache volume](hardening.md#isolate-and-monitor-the-blob-cache-volume).
 
 ## Automatic releases
 
