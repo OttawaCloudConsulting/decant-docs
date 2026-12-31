@@ -8,7 +8,7 @@ Decant Desktop packages a local package gateway and web console into one applica
 
 A vulnerability advisory is a published report describing a known security flaw in specific versions of a package, its severity (such as low, medium, high, or critical), and usually a version that fixes the flaw. Decant fetches package advisories from the Open Source Vulnerabilities (OSV) database (`osv.dev`) and tracks actively exploited flaws from the United States Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) catalog.
 
-Decant Desktop proxies five public registries: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub. This guide covers macOS, Linux, and Windows. The screenshots come from macOS; Linux and Windows use `Ctrl+,` and `Alt+Left`/`Alt+Right` instead of macOS keyboard shortcuts (see [Linux keyboard shortcuts](desktop-linux.md#keyboard-shortcuts) and [Windows keyboard shortcuts](desktop-windows.md#keyboard-shortcuts)). If you have not installed the app yet, follow [Decant for macOS](desktop.md#install), [Decant for Linux](desktop-linux.md#install-and-run), or [Decant for Windows](desktop-windows.md#install-and-run). Decant Desktop shares its web console with Decant server, so this guide notes where server-only concepts such as user roles or Helm charts affect console controls; for the full split between Desktop and server features (Helm, private upstreams, user accounts, tokens, and approval queues), see [Storage and data sources](desktop.md#storage-and-data-sources).
+Decant Desktop proxies six public sources: npm, the Python Package Index (PyPI), Maven Central, NuGet, the Go module proxy (`proxy.golang.org`), and Docker Hub. This guide covers macOS, Linux, and Windows. The screenshots come from macOS; Linux and Windows use `Ctrl+,` and `Alt+Left`/`Alt+Right` instead of macOS keyboard shortcuts (see [Linux keyboard shortcuts](desktop-linux.md#keyboard-shortcuts) and [Windows keyboard shortcuts](desktop-windows.md#keyboard-shortcuts)). If you have not installed the app yet, follow [Decant for macOS](desktop.md#install), [Decant for Linux](desktop-linux.md#install-and-run), or [Decant for Windows](desktop-windows.md#install-and-run). Decant Desktop shares its web console with Decant server, so this guide notes where server-only concepts such as user roles or Helm charts affect console controls; for the full split between Desktop and server features (Helm, private upstreams, user accounts, tokens, and approval queues), see [Storage and data sources](desktop.md#storage-and-data-sources).
 
 This guide is organized in two parts:
 
@@ -44,13 +44,15 @@ Decant's gateway listens only on your computer's loopback address (`127.0.0.1:48
 | pip index URL | `http://127.0.0.1:4874/pypi/simple/` |
 | Maven mirror URL | `http://127.0.0.1:4874/maven/` |
 | NuGet package source | `http://127.0.0.1:4874/nuget/v3/index.json` |
+| Go module proxy (`GOPROXY`) | `http://127.0.0.1:4874/go/` |
 
-Keep two client-specific settings in mind:
+Keep three client-specific settings in mind:
 
 - **NuGet:** set `allowInsecureConnections="true"` on this local package source.
+- **Go:** point `GOPROXY` (Go's module proxy setting) at `http://127.0.0.1:4874/go/`—for one command in a Portable Operating System Interface (POSIX) shell on macOS or Linux (`GOPROXY=http://127.0.0.1:4874/go/ go mod download`), for the current PowerShell session on Windows (`$env:GOPROXY = "http://127.0.0.1:4874/go/"; go mod download`), or persistently (`go env -w GOPROXY=http://127.0.0.1:4874/go/`). Never append `|direct` in `GOPROXY`, because `go` falls back to direct fetches on Hypertext Transfer Protocol (HTTP) `403` refusals. Keep `GOSUMDB` (Go's checksum database setting) at its default (`sum.golang.org`); Decant answers `/sumdb/` with HTTP `404` so `go` contacts `sum.golang.org` directly. Private Go modules, upstreams needing credentials, `sumdb` proxying, Go standard library (`stdlib`) and toolchain advisories (`golang.org/toolchain` is served like any other module), and reachability analysis such as `govulncheck` are out of scope. To keep private modules off the proxy, list them in `GOPRIVATE`—or set `GONOPROXY` directly, which controls which modules bypass `GOPROXY` (it defaults to `GOPRIVATE` when unset and overrides `GOPRIVATE` when explicitly set; for example, `GONOPROXY=none` still uses the proxy, and setting `GONOPROXY` alone leaves checksum database lookups enabled).
 - **Docker:** keep `/images/` ahead of the Docker Hub image path. If you run Docker through Colima, forward the loopback port as described in [Using Colima](desktop.md#using-colima).
 
-To run Decant on a different port or check where local data is stored, see your platform guide: [Decant for macOS](desktop.md), [Decant for Linux](desktop-linux.md), or [Decant for Windows](desktop-windows.md).
+To run Decant on a different port with `-port` or check where local data is stored, see your platform guide: [Decant for macOS](desktop.md), [Decant for Linux](desktop-linux.md), or [Decant for Windows](desktop-windows.md).
 
 To try Decant with npm without touching global settings, pass `--registry` on one command:
 
@@ -64,7 +66,7 @@ To route every npm command inside a single project through Decant while leaving 
 
 The walkthrough below uses `cdk-zabbix`, an Amazon Web Services (AWS) Cloud Development Kit (CDK) TypeScript project that deploys Zabbix monitoring on AWS. Its `package.json` pins `"aws-cdk-lib": "2.232.1"`. Your own projects, package names, request IDs, rule IDs, counts, and dates will differ from the examples and screenshots here.
 
-Running `npm ci --registry=http://127.0.0.1:4874/npm/` in `cdk-zabbix` fails with a Hypertext Transfer Protocol (HTTP) 403 response:
+Running `npm ci --registry=http://127.0.0.1:4874/npm/` in `cdk-zabbix` fails with an HTTP 403 response:
 
 ```text
 npm error code E403
@@ -77,7 +79,7 @@ That error gives you three pieces of information:
 - **Reason:** `severity_high`, meaning a finding reached the `High` block threshold
 - **Request ID:** `01a28509c35e7efd93d8ae9ad10f47cd`, which links the client error to the matching record in **Audit trail**
 
-Paste the request ID into the **Request ID** box in the top bar (or open **Request lookup** directly) and select **Inspect** to see the full explanation.
+Paste the request ID into the **Request ID** box in the top bar (or open **Request lookup** directly) and select **Inspect** to see the full explanation. Go module refusals work the same way: blocked `.zip` downloads—and `/@latest` requests when every version is withheld—return HTTP `403` `text/plain` naming the module, version, refusal reason, and request ID.
 
 ![Request lookup showing the refusal for aws-cdk-lib 2.232.1, comparing At request time with Current decision and listing three GitHub Security Advisory findings](images/desktop-guide/request-blocked.png)
 
@@ -96,7 +98,7 @@ Read the advisory summaries against your own codebase to judge impact. Because `
 
 Package managers such as `npm` abort on the first refused download. Fixing or allowing one package at a time hides every other version that would fail later in the same install.
 
-To inspect every dependency in a lockfile or software bill of materials (SBOM) at once, open **Check a file** (headed **Check a lockfile or SBOM**). Pick the format—`npm package-lock.json`, `pip requirements.txt (== pins)`, or a CycloneDX JavaScript Object Notation (JSON) SBOM (`CycloneDX JSON SBOM`)—choose your file (up to `8` mebibytes (MiB), sent as it is), and select **Check file**. Decant evaluates every entry just as it would for your next install without downloading packages, writing audit events, or retaining the file.
+To inspect every dependency in a lockfile or software bill of materials (SBOM) at once, open **Check a file** (headed **Check a lockfile or SBOM**). Pick the format—`npm package-lock.json`, `pip requirements.txt (== pins)`, or a CycloneDX JavaScript Object Notation (JSON) SBOM (`CycloneDX JSON SBOM`, which supports Go modules via `pkg:golang` package URLs; `go.sum` is not an upload format)—choose your file (up to `8` mebibytes (MiB), sent as it is), and select **Check file**. Decant evaluates every entry just as it would for your next install without downloading packages, writing audit events, or retaining the file.
 
 Checking `package-lock.json` from `cdk-zabbix` reveals all findings in one pass:
 
@@ -256,7 +258,7 @@ Counts, dates, request IDs, and rule IDs in the screenshots below come from the 
 Headed **Dashboard** (shown in [Start Decant and check advisory coverage](#start-decant-and-check-advisory-coverage)), **Home** gathers setup controls, gateway status, and recent security activity in one view:
 
 - **Coding agent:** **Install and pull through Decant** (**Copy install skill**, **Preview install skill**) and **Report and fix vulnerabilities** (**Copy vulnerability skill**, **Preview vulnerability skill**). See [Coding agent skills](desktop.md#coding-agent-skills).
-- **Local gateway:** displays the **Listening** badge ("While Decant is open, any app on this computer can pull packages and images without signing in.") and one row per public source (`Docker Hub example`, `Maven mirror`, `npm registry`, `NuGet source`, `pip index`), each with a **Copy** button and live status (`Advisories complete`, `Advisories unavailable`, or `Advisories stale`; for Docker Hub, `Scans require Trivy`, `Trivy active`, `Trivy database stale`, or `Trivy unavailable`). Select the refresh icon in the top bar to re-check coverage.
+- **Local gateway:** displays the **Listening** badge ("While Decant is open, any app on this computer can pull packages and images without signing in.") and one row per public source (`Docker Hub example`, `Go proxy`, `Maven mirror`, `npm registry`, `NuGet source`, `pip index`), each with a **Copy** button and live status (`Advisories complete`, `Advisories unavailable`, or `Advisories stale`; for Docker Hub, `Scans require Trivy`, `Trivy active`, `Trivy database stale`, or `Trivy unavailable`). Select the refresh icon in the top bar to re-check coverage.
 - **Enforced blocks** and **Fail-open events:** whenever Decant has recorded enforced blocks or fail-open events during the last 30 days (UTC), **Home** adds a summary card showing the 30-day total, a daily bar chart, and a link to **Dashboards** (**Investigate blocked downloads** or **Check gaps in advisory data**).
 - **Security watchlist:** select **Check my pulls** ("Compare both lists with your last 30 days of pulls.") to compare your recent pulls against both feeds and display match counts for advisories and Common Vulnerabilities and Exposures (CVE) records (for example, `0 of 10 advisories matched your pulls.` and `0 of 10 CVEs matched your pulls.`; any match links straight to **Pulled packages**):
     - **Critical package vulnerabilities** (`OSV top 10 by last update`), with each entry linked to `osv.dev`.
@@ -300,8 +302,8 @@ Headed **Check a lockfile or SBOM**, **Check a file** (`/check`) evaluates a dep
 
 ![Empty Check a file page titled Check a lockfile or SBOM with Format selector, Decide entries in repository mapping, and File chooser](images/desktop-guide/check-a-file.png)
 
-- **Format:** pick `npm package-lock.json`, `pip requirements.txt (== pins)`, or `CycloneDX JSON SBOM`.
-- **Decide entries in:** choose which local repository evaluates entries for each ecosystem (`Maven`, `npm`, `NuGet`, `PyPI`), or choose to skip an ecosystem's entries.
+- **Format:** pick `npm package-lock.json`, `pip requirements.txt (== pins)`, or `CycloneDX JSON SBOM`. CycloneDX files support `pkg:golang` package URLs for Go modules (`go.sum` is not an upload format).
+- **Decide entries in:** choose which local repository evaluates entries for each ecosystem (`Go`, `Maven`, `npm`, `NuGet`, `PyPI`), or choose to skip an ecosystem's entries.
 - **File:** select a file up to `8 MiB`, sent as it is, then select **Check file**.
 
 The results view shows the severity bar chart, **Package** and **Severity** filters, a table with columns **Package**, **Version**, **Severity**, **Decision**, **Findings**, **Fixed in**, and **Lockfile entries**, and an expandable summary of any skipped entries (see the before-and-after results in Part 1).
@@ -347,7 +349,7 @@ For accounts permitted to view and edit policy rules, the checked results table 
 - **Rules table:** lists **Target**, **Applies to** (`Everyone` on Desktop), **Action**, **Reason**, **Origin** (`manual`, author, date, and rule ID), **Expires**, and **Change** (**Delete…**).
 - **Propose a rule:**
     - **Ecosystem** and **Repository:** limit the rule to one ecosystem and repository, or leave either on any when filling out the blank form.
-    - **Package match:** `Exact name`, `Name prefix`, or `Any package`.
+    - **Package match:** `Exact name`, `Name prefix`, or `Any package`. For Go modules, rules, advisories, and audit events normalize module paths to lower case, so case-only spelling variants share rules and advisories (including allow rules) while cached files remain distinct by exact case.
     - **Versions:** `All versions`, `Exact versions`, or `Version range` (**Introduced** `from (inclusive)` and **Fixed** `up to (exclusive)`). For OCI container images, use `All versions` or exact SHA-256 digests (`sha256:...`), because image tags can move to different images over time.
     - **Action:** `Allow` (permits a version despite severity thresholds, subject to hard-block classes, hard-block rules, and rule precedence), `Block` (refuses matching versions), or `Hard block` (blocks matching versions so no `Allow` rule can override it). An `Allow` rule never waives incomplete advisory or scan data: under `Fail closed (refuse)`, Decant still refuses a version with incomplete data even if an `Allow` rule matches it, and marks the rule as overridden.
     - **Reason** and **Expires:** explain why the rule exists and set an expiry date-time.
@@ -410,10 +412,10 @@ Opening plain **Rules** (`/rules`) with no draft query parameters keeps the stan
 
 Everything below **Local cache** configures global policy. As the page warns: *Settings apply to every request as soon as they are saved. They are not dry-run: preview a rule change on the **Rules** page instead.*
 
-- **Severity thresholds:** configures **Block at**, **Warn at**, and **Unrated as** globally on the **Default** row (`High`, `Medium`, and `Not set` by default). Check **Own** on an ecosystem row (`maven`, `npm`, `nuget`, `oci`, `pypi`) to give that ecosystem separate thresholds; leaving **Own** unchecked inherits the **Default** row.
-- **Report-only repositories:** checkboxes for `images`, `maven`, `npm`, `nuget`, and `pypi` (all unchecked by default). **Be careful before enabling this:** report-only records every policy decision without enforcing it, hard blocks included. While a repository is in report-only mode, Decant serves malware and versions blocked by hard-block rules and only logs the block. It never bypasses authentication, integrity, or audit failures.
+- **Severity thresholds:** configures **Block at**, **Warn at**, and **Unrated as** globally on the **Default** row (`High`, `Medium`, and `Not set` by default). Check **Own** on an ecosystem row (`go`, `maven`, `npm`, `nuget`, `oci`, `pypi`) to give that ecosystem separate thresholds; leaving **Own** unchecked inherits the **Default** row. For Go modules, Decant syncs `GHSA-`, Go Vulnerability Database (`GO-`), and malicious-package (`MAL-`) records from the OSV `Go` export; `GO-` records without a `GHSA-` twin are **Unrated**. By default, an unrated `GO-` finding alone triggers neither the warning nor the block threshold unless you set **Unrated as** (globally or on the `go` row), though other rated findings or policy rules on the same version can still warn or block.
+- **Report-only repositories:** checkboxes for `go`, `images`, `maven`, `npm`, `nuget`, and `pypi` (all unchecked by default). **Be careful before enabling this:** report-only records every policy decision without enforcing it, hard blocks included. While a repository is in report-only mode, Decant serves malware and versions blocked by hard-block rules and only logs the block. It never bypasses authentication, integrity, or audit failures.
 - **Hard-block classes:** a finding in a checked class refuses the version before any rule or severity threshold runs. **Malware** is checked by default; **Vulnerability** is unchecked.
 - **Rule precedence:** when two matching rules disagree on the same package version, Decant picks the winner using the first criterion in this list that separates them (**First** through **Fourth**, each listed once). The default order is `More specific target`, `Narrower scope`, `Block over allow`, `Newer rule`.
 - **Failure mode:** chooses what Decant does when advisory data is missing or past its maximum age—`Fail open (serve)` by default or `Fail closed (refuse)`—globally or per ecosystem (`Use default`). See [How a package request works](architecture.md) for trade-offs.
-- **Maximum advisory data age:** sets how old advisory data can get before Decant considers it stale, written as a Go duration such as `24h` or `168h0m0s`. The overall default is `24h0m0s`, with longer defaults for `maven` (`168h0m0s`) and `nuget` (`264h0m0s`). Leave an ecosystem blank to inherit the default.
+- **Maximum advisory data age:** sets how old advisory data can get before Decant considers it stale, written as a Go duration such as `24h` or `168h0m0s`. The overall default is `24h0m0s` (inherited by `go`, `npm`, `oci`, and `pypi`), with longer defaults for `maven` (`168h0m0s`) and `nuget` (`264h0m0s`). Leave an ecosystem blank to inherit the default.
 - **Save settings:** replaces the settings as a whole and takes effect immediately on the next request. If policy changed since you loaded the page, Decant refuses to overwrite it and asks you to reload first.

@@ -22,14 +22,14 @@ By default, Decant applies three baseline checks:
 - **High and Critical findings** (anything rated High or above) are blocked.
 - **Medium findings** produce a warning while still allowing the download.
 
-Advisories without a severity rating trigger neither threshold unless you map them to a level with the **Unrated as** setting.
+Advisories without a severity rating—including Go Vulnerability Database (`GO-`) records in the Open Source Vulnerabilities (OSV) `Go` export that have no matching GitHub Security Advisory (`GHSA-`) record—trigger neither threshold unless you map them to a level with the **Unrated as** setting.
 
 ## What you can inspect
 
 Decant exposes both the reason for a refusal and the broader state of your dependencies across four console tools and error outputs:
 
-- **Refusal messages and Request lookup:** A refused npm download names the package, the version, the refusal reason, and a request identifier (ID), although some clients do not display the ID. Decant can also omit blocked versions from package metadata, which causes a client to report that no matching version exists. In the web console, **Request lookup** shows the advisories behind a refusal along with any fixed versions, and can locate recent refusals even when you do not have the ID.
-- **Check a file:** Evaluate an npm `package-lock.json`, a pinned pip `requirements.txt`, or a CycloneDX JavaScript Object Notation (JSON) Software Bill of Materials (SBOM) without downloading any packages.
+- **Refusal messages and Request lookup:** A refused npm download or Go module `.zip` download (as well as a Go `/@latest` request when every version is withheld) returns a Hypertext Transfer Protocol (HTTP) `403` response naming the package or module, the version, the refusal reason, and a request identifier (ID), although some clients do not display the ID. Decant can also omit blocked versions from package metadata, which causes a client to report that no matching version exists. In the web console, **Request lookup** shows the advisories behind a refusal along with any fixed versions, and can locate recent refusals even when you do not have the ID.
+- **Check a file:** Evaluate an npm `package-lock.json`, a pinned pip `requirements.txt`, or a CycloneDX JavaScript Object Notation (JSON) Software Bill of Materials (SBOM)—including Go modules identified by `pkg:golang` package Uniform Resource Locators (URLs)—without downloading any packages. (`go.sum` is not an upload format.)
 - **Pulled packages:** Re-evaluates versions pulled over the last 30 days against current advisories, so a package that was clean when installed still appears if a finding is published later.
 - **Rules:** Lets you dry-run a proposed policy change against versions pulled over the last 30 days before putting it into effect.
 
@@ -57,13 +57,13 @@ Decant Desktop combines a local gateway and web console in one application for m
 
 Downloads for all three platforms—including signed Windows installers available since `decant-server` release `v0.23.0`, which introduced the Windows desktop installer—are published on [GitHub Releases](https://github.com/OttawaCloudConsulting/decant-server/releases).
 
-Decant Desktop proxies five public registries: npm, the Python Package Index (PyPI), Maven Central, NuGet, and Docker Hub.
+Decant Desktop proxies six public sources: npm, the Python Package Index (PyPI), Maven Central, NuGet, the Go module proxy (`proxy.golang.org`), and Docker Hub.
 
 ### Linux container
 
 The Linux container runs Decant as a shared service with user accounts, tokens, and approval queues.
 
-The server supports npm, PyPI, Maven, NuGet, Open Container Initiative (OCI) images, and Helm charts.
+The server supports seven ecosystems: npm, PyPI, Maven, NuGet, Go modules, Open Container Initiative (OCI) images, and Helm charts.
 
 ## Coding agent skills
 

@@ -87,7 +87,7 @@ Copy confirmation notices inside the console also name `Ctrl+V` and `Ctrl+C` (fo
 
 ## Try a pull
 
-Open **Home → Local gateway** to confirm the badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same five public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm; see the full table in [Try a pull](desktop.md#try-a-pull)).
+Open **Home → Local gateway** to confirm the badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same six public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm and `http://127.0.0.1:4874/go/` for Go modules; see the full table in [Try a pull](desktop.md#try-a-pull)).
 
 ![Decant Desktop on Windows Home page showing the Local gateway Listening badge, advisory coverage statuses, the npm registry address with its Copy button, and Pulled packages and Audit trail in the left sidebar](images/desktop-windows/home-local-gateway.png)
 
@@ -122,6 +122,27 @@ trivy image --cache-dir "$env:LOCALAPPDATA\Decant\trivy" --download-db-only
 ```
 
 Then launch Decant Desktop with `trivy` on its `PATH`. Decant runs Trivy scans in the background without opening console windows. Scanner states and scanning behavior match macOS (see [Docker Hub](desktop.md#docker-hub) and [Image checks require Trivy](desktop.md#image-checks-require-trivy)).
+
+## Go modules
+
+Decant proxies public Go module downloads from `https://proxy.golang.org/` at `http://127.0.0.1:4874/go/`. In PowerShell, set `GOPROXY` for the current session:
+
+```powershell
+$env:GOPROXY = "http://127.0.0.1:4874/go/"
+go mod download
+```
+
+Or configure `GOPROXY` persistently with `go env`:
+
+```powershell
+go env -w GOPROXY=http://127.0.0.1:4874/go/
+```
+
+If you launched Decant with `-port`, replace `4874` with your chosen port.
+
+Keep `GOSUMDB` at its default so `go` verifies module checksums directly against `sum.golang.org`, and do not append `|direct` to `GOPROXY` (for example, `http://127.0.0.1:4874/go/|direct`), because `go` falls back to direct fetches from source repositories on Hypertext Transfer Protocol (HTTP) `403` refusals. Leave private modules in `GOPRIVATE` or `GONOPROXY`; those modules bypass Decant.
+
+Local pulls through Decant Desktop require no credentials. If you also connect `go` to a remote Hypertext Transfer Protocol Secure (HTTPS) Decant Server that requires authentication, `go` looks for `_netrc` first on Windows and falls back to `.netrc` if `_netrc` is not present.
 
 ## Coding agent skills
 
@@ -179,7 +200,7 @@ Uninstalling removes `%LocalAppData%\Programs\Decant` and its shortcuts, while k
 
 - **Installed application, skills, and licence files:** `%LocalAppData%\Programs\Decant` — holds `Decant.exe`, `unins000.exe`, `skills\`, and licence and notice files (`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `LICENSES\`, and `licences\`).
 - **User data:** `%LocalAppData%\Decant` — Decant uses `%LocalAppData%` instead of `%AppData%` so local cache and database files do not roam to other computers:
-    - **Database and package cache:** `desktop.db` and `blobs\` (with `.decant-lock` inside `blobs\`).
+    - **Database and package cache:** `desktop.db` and `blobs\` (with `.decant-lock` inside `blobs\`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files).
     - **Trivy database cache:** `%LocalAppData%\Decant\trivy`.
     - **WebView2 browser profile:** `%LocalAppData%\Decant\webview`.
     - **Update folder:** `%LocalAppData%\Decant\update` (not used for downloads on Windows).
@@ -188,4 +209,4 @@ To reset Decant to a fresh state, close Decant Desktop and remove `%LocalAppData
 
 ### Local access and data sources
 
-Local gateway access rules, the read-only vulnerability check route (`POST /-/decant/v1/check`), upstream data sources (the five public registries, Open Source Vulnerabilities (OSV) advisories, the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) watchlist, plus GitHub Application Programming Interface (API) checks when opening **Settings**), and the list of server-only features match macOS, using the Windows storage and Trivy paths listed above. See [Local access and storage](desktop.md#local-access-and-storage) ([What is reachable on the local port](desktop.md#what-is-reachable-on-the-local-port) and [Storage and data sources](desktop.md#storage-and-data-sources)).
+Local gateway access rules, the read-only vulnerability check route (`POST /-/decant/v1/check`), upstream data sources (the six public registries, OSV advisories, the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) watchlist, plus GitHub Application Programming Interface (API) checks when opening **Settings**), and the list of server-only features match macOS, using the Windows storage and Trivy paths listed above. See [Local access and storage](desktop.md#local-access-and-storage) ([What is reachable on the local port](desktop.md#what-is-reachable-on-the-local-port) and [Storage and data sources](desktop.md#storage-and-data-sources)).

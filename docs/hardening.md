@@ -100,6 +100,12 @@ Use HTTPS for every package upstream (`repositories[].upstream`), every `reposit
 
 Over plain HTTP, anyone on the network path can replace a package along with the metadata checksums that verify it, or strip advisories from the OSV feed. Decant still allows plain HTTP for loopback testing and air-gapped mirrors, and logs a startup warning (printing scheme and host only, never credentials) for every non-loopback `http://` Uniform Resource Locator (URL) in `osv.base_url`, `repositories[].upstream`, and `repositories[].artifact_origins`. Check startup logs after configuration changes and avoid plain HTTP across any network you do not fully control.
 
+### Understand Go module archive integrity and checksum verification
+
+Unlike registries that publish a file digest in package metadata, `proxy.golang.org` publishes no file checksum for module `.zip` archives. Because there is no upstream file digest to verify on first download, Decant configures `go` repositories to compute and record the SHA-256 digest of the first complete `.zip` download locally, then serve those cached bytes for subsequent requests until the cache is purged.
+
+Keep HTTPS enabled on your Go upstream so the first download is authenticated in transit, and keep the `go` command's normal verification enabled against `go.sum` and `sum.golang.org` (`GOSUMDB`). Because Decant answers `/sumdb/` requests with HTTP `404`, the `go` command contacts `sum.golang.org` directly to check module hashes.
+
 ### Isolate and monitor the blob cache volume
 
 Decant limits each individual cached artifact or image blob to 4 GiB (and Helm chart archives to 16 MiB), but it has **no total disk budget and no automatic cache eviction**.
@@ -134,9 +140,9 @@ Set `failure_mode` to `fail_closed` for `oci` (and `helm` if charts referencing 
 
 ### Understand advisory severity ratings and keep malware hard-blocked
 
-For OSV advisories (npm, PyPI, Maven, and NuGet), Decant reads severity **only** from GitHub's `database_specific.severity` field (`LOW`, `MODERATE`/`MEDIUM`, `HIGH`, `CRITICAL`). It does not parse Common Vulnerability Scoring System (CVSS) vectors. Any OSV advisory without that field is recorded as `unrated`.
+For OSV advisories (npm, Python Package Index (PyPI), Maven, NuGet, and Go), Decant reads severity **only** from GitHub's `database_specific.severity` field (`LOW`, `MODERATE`/`MEDIUM`, `HIGH`, `CRITICAL`). It does not parse Common Vulnerability Scoring System (CVSS) vectors. Any OSV advisory without that field is recorded as `unrated`.
 
-By default, Decant's `thresholds` block at `high` and warn at `medium`, and leave `unrated_as` unset. When `unrated_as` is unset, unrated findings never reach a severity threshold, so a "block at High" setting will allow unrated advisories.
+By default, Decant's `thresholds` block at `high` and warn at `medium`, and leave `unrated_as` unset. When `unrated_as` is unset, unrated findings never reach a severity threshold, so a "block at High" setting will allow unrated advisories. This is especially important for Go: records from the Go Vulnerability Database (`GO-`) do not carry GitHub's `database_specific.severity` field, so `GO-` advisories without a matching `GHSA-` record are **Unrated** and are served by default unless you set `unrated_as`. Because an ecosystem-specific entry under `thresholds` (such as `thresholds.go`) replaces the default threshold object instead of merging with it, specify `block_at: high` and `warn_at: medium` alongside `unrated_as: high` for `go`; leaving `block_at` unset leaves it empty and allows advisories through.
 
 OSV malware advisories (`MAL-*`) are blocked regardless of severity rating only while `malware` remains in `hard_block_classes` (the default). **Always keep `malware` in `hard_block_classes`** when changing **Settings** or calling `PUT /api/v1/settings` (which replaces the entire settings document). If your policy also requires blocking or warning on unrated vulnerability advisories, set `unrated_as` in **Settings** (`thresholds.<ecosystem>.unrated_as`).
 
@@ -156,6 +162,15 @@ If an allowed npm package version declares a direct URL tarball or Git dependenc
 
 Do not rely on Decant alone to prevent direct fetches from external hosts. Block direct outbound internet egress from build hosts and developer environments where policy enforcement is required, allowing package traffic only through Decant.
 
+### Prevent Go proxy bypasses and understand Go matching limits
+
+When enforcing policy for Go modules, watch for four Go-specific bypass paths and matching limits:
+
+- **Do not use the pipe (`|`) separator in `GOPROXY`.** Configuring `GOPROXY=<decant>|direct` tells the `go` command to fall back to the upstream source repository on **any** error, including Decant's HTTP `403` refusal. Use `GOPROXY=<decant>` alone, or use the comma separator (`GOPROXY=<decant>,direct`), which falls back only on HTTP `404` or `410` and never on `403`. Combine this with egress controls that block direct internet access from build hosts and developer machines.
+- **Keep `GOPRIVATE` and `GONOPROXY` narrow.** `GONOPROXY` controls which modules bypass `GOPROXY` (and therefore skip Decant, with no policy check and no audit event). It defaults to the value of `GOPRIVATE`, so setting `GOPRIVATE` also bypasses Decant unless you explicitly override `GONOPROXY` (for example, `GONOPROXY=none`).
+- **Go toolchain downloads are not matched to `stdlib` or `toolchain` advisories.** Decant serves `golang.org/toolchain` like any other module and does not match it to OSV `stdlib` or `toolchain` entries, so Decant does not flag vulnerable Go toolchain downloads.
+- **Module paths are normalized to lower case for policy and advisories.** Rules, advisories, and audit events normalize Go module paths to lower case, while cached files remain distinct by exact case. Two module paths that differ only in letter case share the same rules and advisories—including `allow` rules.
+
 ### Schedule audit exports before the retention cutoff
 
 When [audit retention](audit-history.md#enable-retention) is enabled (`audit_retention`), starting a new [audit export](audit-history.md#export-a-snapshot) (`POST /api/v1/audit/export` without a `cursor`) whose `since` timestamp is earlier than the current retention cutoff returns HTTP `400`.
@@ -170,5 +185,5 @@ Exceptions use dual control: nobody can approve or deny their own request. An ap
 
 Before approving an exception, check two behaviors that can grant broader access than the request text suggests:
 
-- **An exception covers every version spelling that compares equal.** Decant matches exact versions using the ecosystem's version comparer, not only literal string equality. For example, in npm, NuGet, and Helm, build metadata after `+` does not change equality (`1.2.3` also matches `1.2.3+build1`); in PyPI and NuGet, equivalent numeric forms such as `1.0` and `1.0.0` compare equal. Make sure allowing every equivalent spelling is acceptable for that package.
+- **An exception covers every version spelling that compares equal.** Decant matches exact versions using the ecosystem's version comparer, not only literal string equality. For example, in npm, NuGet, Go, and Helm, build metadata after `+` does not change equality (`1.2.3` also matches `1.2.3+build1`, and in Go `v2.0.0` also matches `v2.0.0+incompatible` and `1.5.2` matches `v1.5.2`); in PyPI and NuGet, equivalent numeric forms such as `1.0` and `1.0.0` compare equal. Make sure allowing every equivalent spelling is acceptable for that package.
 - **An exception for a currently unblocked version waives future threshold findings.** Except for Helm chart exceptions tied to a `request_id` (which require a current chart block and complete image coverage), Decant allows users to request exceptions for package versions that are not currently blocked. Approving such a request writes an `allow` rule that overrides baseline severity thresholds for up to 90 days—pre-emptively waiving future findings that arrive during that window unless blocked by a `block_hard` rule or a class still listed in `hard_block_classes` (so future malware stays blocked only while `malware` remains in `hard_block_classes`). Before approving, check the requested versions with **Explain** (the console breakdown of why a version is allowed or blocked) to confirm each version is actually blocked today for the reason given, shorten the expiry to what is needed, and deny speculative requests.

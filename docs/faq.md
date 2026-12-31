@@ -14,10 +14,21 @@ No. Decant does not enforce a release-age or cooldown window on new releases. It
 
 ### Does Decant block every route to a package?
 
-No. Two paths fall outside install-time blocking for npm:
+No. Some paths fall outside install-time blocking:
 
-- **Direct Uniform Resource Locator (URL) and Git dependencies:** Decant's npm adapter leaves dependency fields in package metadata untouched. If an allowed npm package declares a direct URL or Git dependency, the npm client downloads it straight from that external host without a Decant policy check. Wherever enforcement matters, block direct outbound internet access from build hosts and developer machines so package traffic can travel only through Decant. See [Block direct egress](hardening.md#block-direct-egress-to-prevent-npm-url-and-git-dependency-bypasses).
-- **Bundled npm dependencies:** Packages bundled inside another package's tarball are never requested separately during install, so Decant cannot refuse them at install time. You can still catch findings in bundled dependencies by running **Check a file** (the console tool that checks a lockfile or software bill of materials).
+- **Direct Uniform Resource Locator (URL) and Git dependencies (npm):** Decant's npm adapter leaves dependency fields in package metadata untouched. If an allowed npm package declares a direct URL or Git dependency, the npm client downloads it straight from that external host without a Decant policy check. Wherever enforcement matters, block direct outbound internet access from build hosts and developer machines so package traffic can travel only through Decant. See [Block direct egress](hardening.md#block-direct-egress-to-prevent-npm-url-and-git-dependency-bypasses).
+- **Bundled npm dependencies:** Packages bundled inside another package's tarball are never requested separately during install, so Decant cannot refuse them at install time. You can still catch findings in bundled dependencies by running **Check a file** (the console tool that checks a lockfile or Software Bill of Materials (SBOM)).
+- **Go proxy fallbacks and private modules:** Never append `|direct` to `GOPROXY` (Go's module proxy setting), because the `go` command treats a pipe (`|`) as a fallback on any error—including Decant's Hypertext Transfer Protocol (HTTP) `403` refusal—and will fetch blocked modules straight from their source repositories. Modules matched by `GONOPROXY` also bypass `GOPROXY`: `GONOPROXY` defaults to `GOPRIVATE` when unset and overrides `GOPRIVATE` when explicitly set (for example, `GONOPROXY=none` still routes through the proxy, and setting `GONOPROXY` alone leaves checksum database lookups enabled).
+
+### What does Decant check for Go modules, and what is out of scope?
+
+Decant proxies the Go module proxy protocol (configured against `https://proxy.golang.org/` at `http://127.0.0.1:4874/go/` by default in Decant Desktop) and evaluates module versions against the Open Source Vulnerabilities (OSV) `Go` export—GitHub Security Advisory (`GHSA-`), Go Vulnerability Database (`GO-`), and malicious-package (`MAL-`) records, with a 24-hour default maximum advisory data age:
+
+- **Refusals:** Blocked `.zip` downloads—and `/@latest` requests when every version is withheld—return HTTP `403` `text/plain` naming the module, version, refusal reason, and request identifier (ID) that you can paste into **Request lookup**.
+- **Unrated `GO-` advisories:** `GO-` records without a matching `GHSA-` record carry no severity rating (**Unrated**). Under the default policy, an unrated `GO-` finding on its own triggers neither the warning nor the block threshold unless you configure **Unrated as** (globally or on the `go` ecosystem row in **Settings**). Other rated findings or policy rules on the same version can still trigger a warning or a block.
+- **Case normalization:** Rules, advisories, and audit events normalize Go module paths to lower case, so case-only spelling variants share rules and advisories (including allow rules) while cached files remain distinct by exact case.
+- **Checksum verification (`GOSUMDB`):** Keep `GOSUMDB` (Go's checksum database setting) at its default (`sum.golang.org`). Decant does not proxy the checksum database; it answers `/sumdb/` requests with HTTP `404` so `go` contacts `sum.golang.org` directly.
+- **Out of scope:** Private Go modules and upstreams that require credentials, checksum database (`sumdb`) proxying, Go standard library (`stdlib`) and toolchain advisories (`golang.org/toolchain` is proxied and cached like any other module), direct `go.sum` upload in **Check a file** (upload a CycloneDX JavaScript Object Notation (JSON) SBOM containing `pkg:golang` package URLs instead), and call-graph reachability analysis such as `govulncheck` (Decant decides from module versions and advisories, not whether your code calls a vulnerable function).
 
 ### What happens when advisory data is missing?
 
@@ -42,7 +53,7 @@ A cooldown proxy delays newly published package versions for a fixed number of d
 
 ### How is Decant different from a commercial package firewall?
 
-You host and run Decant yourself, either through Decant Desktop or as a single-host container. Its enforcement combines your policy rules with public findings from Open Source Vulnerabilities (OSV) and the Trivy vulnerability database. The web console also displays a watchlist from the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities catalog, which is for visibility only and does not affect enforcement. Commercial package firewalls differ in how they are hosted, what detection feeds they use, and what support they provide, so weigh them against your own requirements.
+You host and run Decant yourself, either through Decant Desktop or as a single-host container. Its enforcement combines your policy rules with public findings from OSV and the Trivy vulnerability database. The web console also displays a watchlist from the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities catalog, which is for visibility only and does not affect enforcement. Commercial package firewalls differ in how they are hosted, what detection feeds they use, and what support they provide, so weigh them against your own requirements.
 
 ### Is Decant free?
 
