@@ -84,7 +84,7 @@ Copy confirmation notices inside the console also refer to `Ctrl+V` and `Ctrl+C`
 
 ## Try a pull
 
-Open **Home → Local gateway** to confirm the gateway badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same seven public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, and `http://127.0.0.1:4874/rubygems/` for RubyGems; see the full table in [Try a pull](desktop.md#try-a-pull)).
+Open **Home → Local gateway** to confirm the gateway badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same eight public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, `http://127.0.0.1:4874/rubygems/` for RubyGems, and `sparse+http://127.0.0.1:4874/cargo/` for Rust crates; see the full table in [Try a pull](desktop.md#try-a-pull)).
 
 ![Decant Desktop on Linux Home page showing the Local gateway Listening badge, advisory coverage statuses, the npm registry address with its Copy button, and Pulled packages and Audit trail in the left sidebar](images/desktop-linux/home-local-gateway.png)
 
@@ -155,9 +155,35 @@ gem install --clear-sources --source http://127.0.0.1:4874/rubygems/ rake
 
 If you launched Decant with `-port`, replace `4874` with your chosen port. In a `Gemfile`, extra `source` blocks pointing to URLs outside the configured `https://rubygems.org` mirror and `git:` gems bypass Decant and fetch directly from those remotes, while `path:` gems bypass Decant by reading local files instead of fetching over the network.
 
+## Rust crates (Cargo)
+
+Decant proxies public Rust crate index metadata from `https://index.crates.io/` and crate downloads from `https://static.crates.io/crates/` through a Cargo sparse registry index at `sparse+http://127.0.0.1:4874/cargo/`. Cargo requires both the `sparse+` prefix and the trailing slash.
+
+To route a single Cargo command through Decant without changing your configuration files, pass `--config`:
+
+```sh
+cargo --config 'source.crates-io.replace-with="decant"' \
+  --config 'source.decant.registry="sparse+http://127.0.0.1:4874/cargo/"' \
+  fetch
+```
+
+To use Decant across Cargo commands, add the same source replacement to a project's `.cargo/config.toml` or your user-level `~/.cargo/config.toml`:
+
+```toml
+[source.crates-io]
+replace-with = "decant"
+
+[source.decant]
+registry = "sparse+http://127.0.0.1:4874/cargo/"
+```
+
+If you launched Decant with `-port`, replace `4874` with your chosen port.
+
+Git dependencies, path dependencies, and other `[registries]` entries bypass Decant.
+
 ## Coding agent skills
 
-Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS, covering all seven supported public sources (including RubyGems and Bundler). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to read either skill offline, or choose **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
+Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS, covering all eight supported public sources (including RubyGems, Bundler, and Cargo). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to read either skill offline, or choose **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
 
 ![Decant Desktop on Linux Home page Coding agent panel highlighting Copy install skill, Copy vulnerability skill, Preview install skill, and Preview vulnerability skill](images/desktop-linux/coding-agent-skills.png)
 
@@ -210,7 +236,7 @@ Open **Settings → Local cache** to see how much disk space Decant's cache uses
 
 Decant follows the XDG Base Directory conventions:
 
-- **Database and package cache:** `desktop.db` and `blobs/` in `$XDG_DATA_HOME/decant` (default `~/.local/share/decant`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files).
+- **Database and package cache:** `desktop.db` and `blobs/` in `$XDG_DATA_HOME/decant` (default `~/.local/share/decant`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For Rust crates, `BenchmarkPerfOSVCargoFirstLoad` measured `1.20 MiB` (`1.195 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files).
 - **Trivy database cache:** `$XDG_CACHE_HOME/decant/trivy` (default `~/.cache/decant/trivy`).
 - **Update downloads and log:** downloaded updates in `$XDG_CACHE_HOME/decant/update` (default `~/.cache/decant/update`) and the update log at `$XDG_CACHE_HOME/decant/update.log` (default `~/.cache/decant/update.log`).
 
