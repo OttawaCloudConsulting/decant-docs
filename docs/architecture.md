@@ -20,10 +20,11 @@ Decant Server requires you to declare each repository in `config.json`; Decant D
 | OCI images | `oci` | `https://registry-1.docker.io` | Trivy vulnerability database | — |
 | Helm charts | `helm` | Configured per repository on Decant Server | Referenced OCI image scans (Trivy) | — |
 
-Go modules support (`go`) has four current limits:
+Go modules support (`go`) has five current limits:
 
 - **No private upstreams needing credentials:** Decant does not send authentication credentials to upstream Go module proxies.
-- **No checksum database (`sumdb`) proxying:** Requests under `/sumdb/` return Hypertext Transfer Protocol (HTTP) `404` so the `go` command verifies module checksums directly against `sum.golang.org`.
+- **No `.zip` redirects outside Google's storage bucket:** Decant follows a single HTTPS redirect for a module `.zip`, and only to `https://storage.googleapis.com/proxy-golang-org-prod/`, the bucket used by `proxy.golang.org`. This address is not configurable. Alternate module proxies that serve `.zip` files directly are unaffected, but one that redirects `.zip` downloads to any other origin is unsupported, and those downloads fail with Hypertext Transfer Protocol (HTTP) `502`.
+- **No checksum database (`sumdb`) proxying:** Requests under `/sumdb/` return HTTP `404` so the `go` command verifies module checksums directly against `sum.golang.org`.
 - **No `stdlib` or `toolchain` advisory matching:** `golang.org/toolchain` is served like any other Go module and is not matched against OSV `stdlib` or `toolchain` entries.
 - **No `go.sum` upload format:** **Check a file** (the console tool that checks an uploaded lockfile or SBOM) does not parse `go.sum` directly; generate and upload a CycloneDX JavaScript Object Notation (JSON) SBOM containing `pkg:golang` PURLs instead.
 
