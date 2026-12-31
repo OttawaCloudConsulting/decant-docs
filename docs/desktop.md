@@ -58,7 +58,7 @@ npm pack --registry=http://127.0.0.1:4874/npm/ --ignore-scripts is-number@7.0.0
 
 Back in Decant, open **Pulled packages** in the sidebar to see the downloaded package, or open **Audit trail** to inspect its request ID. You can configure policy under **Rules** and **Settings**, and explore file checks, request lookup, dashboards, and the security watchlist from the console.
 
-By default, Decant serves the eight public ecosystems at these addresses:
+By default, Decant serves the nine public ecosystems at these addresses:
 
 | Client setting | Default value |
 |---|---|
@@ -70,8 +70,9 @@ By default, Decant serves the eight public ecosystems at these addresses:
 | Go module proxy | `http://127.0.0.1:4874/go/` |
 | RubyGems (Bundler and gem) | `http://127.0.0.1:4874/rubygems/` |
 | Cargo (Rust crates) | `sparse+http://127.0.0.1:4874/cargo/` |
+| Composer (PHP / Packagist) | `http://127.0.0.1:4874/composer/` |
 
-For NuGet, set `allowInsecureConnections="true"` on this local package source. For Go modules, see [Go modules](#go-modules). For RubyGems, see [RubyGems](#rubygems). For Rust crates, see [Rust crates (Cargo)](#rust-crates-cargo).
+For NuGet, set `allowInsecureConnections="true"` on this local package source. For Go modules, see [Go modules](#go-modules). For RubyGems, see [RubyGems](#rubygems). For Rust crates, see [Rust crates (Cargo)](#rust-crates-cargo). For PHP Composer, see [Composer (PHP)](#composer-php).
 
 ### Use a different port
 
@@ -185,11 +186,48 @@ If you started Decant on another port with `-port`, replace `4874` with that por
 
 Git dependencies, path dependencies, and other `[registries]` entries bypass Decant.
 
+## Composer (PHP)
+
+Decant proxies public PHP Composer 2 downloads from Packagist (`https://repo.packagist.org/`) and GitHub package archives (`https://codeload.github.com/`) at `http://127.0.0.1:4874/composer/`. It works with both Composer 2.11+ and Composer 2.2 Long-Term Support (LTS).
+
+To route a project's Composer downloads through Decant Desktop, disable `packagist.org`, add Decant as a `composer` repository, and set `"secure-http": false` in `composer.json`:
+
+```json
+{
+  "repositories": [
+    {"packagist.org": false},
+    {
+      "type": "composer",
+      "url": "http://127.0.0.1:4874/composer/"
+    }
+  ],
+  "config": {
+    "secure-http": false
+  }
+}
+```
+
+You can also apply the same settings with `composer config`:
+
+```sh
+composer config repositories.packagist false
+composer config repositories.decant composer http://127.0.0.1:4874/composer/
+composer config secure-http false
+```
+
+If you started Decant on another port with `-port`, replace `4874` with that port.
+
+Keep three rules in mind when using Composer with Decant Desktop:
+
+- **Keep `"secure-http": false` in an isolated temporary configuration.** Decant Desktop serves HTTP on `127.0.0.1`, so Composer needs `secure-http` disabled to talk to the local gateway. Composer applies `"secure-http": false` across the entire configuration scope, permitting plain HTTP for all repositories in that scope—not just the loopback gateway. Keep it in an isolated temporary configuration rather than setting it globally or committing it into shared projects, and do not commit temporary local repository overrides or put credentials in `composer.json`.
+- **Regenerate existing `composer.lock` files through Decant.** A `composer.lock` file created without Decant embeds upstream `dist` URLs directly, so `composer install` fetches straight from those upstream URLs and bypasses Decant. After pointing Composer at Decant, run `composer update --lock` first to refresh metadata and lockfile hashes while keeping currently locked package versions; a full `composer update` also rewrites the lockfile's package URLs, but can upgrade dependency versions.
+- **Keep private repositories separate.** Local pulls through Decant Desktop require no credentials. Never send private-registry tokens or `auth.json` credentials to Decant Desktop.
+
 ## Coding agent skills
 
 Decant Desktop includes two built-in skills—self-contained sets of written instructions you can hand to a coding agent. On **Home**, the **Coding agent** panel ("Paste a skill into your agent's chat.") presents both skills in order:
 
-1. **Install and pull through Decant** (`decant`) — "Use Decant for package installs and Docker pulls." Guides your agent to route public package installs and Docker pulls across all eight supported public sources—npm, the Python Package Index (PyPI), Maven Central, NuGet, Go modules, RubyGems, Rust crates (Cargo), and Docker Hub—through Decant. For Go modules, it sets `GOPROXY=http://127.0.0.1:4874/go/` in the command's environment (for example, `GOPROXY=http://127.0.0.1:4874/go/ go mod download`), omits `|direct`, keeps `GOSUMDB` at its default, and leaves private modules in `GOPRIVATE` or `GONOPROXY`. For RubyGems, it configures Bundler with `bundle config set --local mirror.https://rubygems.org http://127.0.0.1:4874/rubygems/` (or runs `env 'BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/=http://127.0.0.1:4874/rubygems/' bundle install`), passes `--clear-sources --source http://127.0.0.1:4874/rubygems/` to `gem`, and flags any extra `source`, `git:`, or `path:` gems in the `Gemfile` that bypass Decant. For Rust crates, it passes a temporary Cargo configuration with `--config` (or `.cargo/config.toml`) replacing `crates-io` with `sparse+http://127.0.0.1:4874/cargo/`, while noting that Git dependencies, path dependencies, and other `[registries]` entries bypass Decant.
+1. **Install and pull through Decant** (`decant`) — "Use Decant for package installs and Docker pulls." Guides your agent to route public package installs and Docker pulls across all nine supported public sources—npm, the Python Package Index (PyPI), Maven Central, NuGet, Go modules, RubyGems, Rust crates (Cargo), PHP Composer (Packagist), and Docker Hub—through Decant. For Go modules, it sets `GOPROXY=http://127.0.0.1:4874/go/` in the command's environment (for example, `GOPROXY=http://127.0.0.1:4874/go/ go mod download`), omits `|direct`, keeps `GOSUMDB` at its default, and leaves private modules in `GOPRIVATE` or `GONOPROXY`. For RubyGems, it configures Bundler with `bundle config set --local mirror.https://rubygems.org http://127.0.0.1:4874/rubygems/` (or runs `env 'BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/=http://127.0.0.1:4874/rubygems/' bundle install`), passes `--clear-sources --source http://127.0.0.1:4874/rubygems/` to `gem`, and flags any extra `source`, `git:`, or `path:` gems in the `Gemfile` that bypass Decant. For Rust crates, it passes a temporary Cargo configuration with `--config` (or `.cargo/config.toml`) replacing `crates-io` with `sparse+http://127.0.0.1:4874/cargo/`, while noting that Git dependencies, path dependencies, and other `[registries]` entries bypass Decant. For PHP Composer, it uses an isolated temporary Composer configuration (such as a temporary `COMPOSER_HOME` or temporary `composer.json`) that disables `packagist.org` (`"packagist.org": false`), adds a Composer repository at `http://127.0.0.1:4874/composer/`, and sets `"secure-http": false`—kept isolated in that temporary configuration rather than set globally or committed into shared projects, because Composer applies `"secure-http": false` across the entire configuration scope and permits plain HTTP for all repositories in that scope. It also keeps credentials out of `composer.json`, avoids committing temporary overrides, and checks existing `composer.lock` files because lockfiles generated without Decant embed upstream `dist` URLs and bypass Decant until regenerated through Decant.
 2. **Report and fix vulnerabilities** (`decant-vulnerabilities`) — "Report known vulnerabilities in this project's dependencies and images, then fix them." Guides your agent to check your project's dependencies and container images against Decant and fix what it finds.
 
 These two skills work as a pair and reference each other: the vulnerability skill relies on the install skill ("Use Decant Desktop") to reinstall packages and pull replacement images through Decant, while the install skill points the agent to `decant-vulnerabilities` whenever Decant blocks a download. If you give your agent the vulnerability skill, give it the install skill as well.
@@ -216,7 +254,7 @@ Choose whichever method fits how your coding agent accepts instructions:
 
 Run the vulnerability skill when you want to audit a project for known vulnerabilities, after updating dependencies or pulling images through Decant, or after Decant blocks a pull. Decant Desktop must be open while the skill runs.
 
-The skill covers the eight public sources Decant proxies: npm, PyPI, Maven Central, NuGet, the Go module proxy, RubyGems, crates.io (Cargo), and Docker Hub. First, the agent gathers exact resolved versions locally:
+The skill covers the nine public sources Decant proxies: npm, PyPI, Maven Central, NuGet, the Go module proxy, RubyGems, crates.io (Cargo), Packagist (Composer), and Docker Hub. First, the agent gathers exact resolved versions locally:
 
 - **npm** — from the lockfile.
 - **Python** — from a lockfile pinning exact versions, or from `pip freeze` or `pip list` in the project's environment.
@@ -225,6 +263,7 @@ The skill covers the eight public sources Decant proxies: npm, PyPI, Maven Centr
 - **Go** — from `go list -m all` (or `go list -m -json all` to check direct versus indirect dependencies and exclude local `replace` targets and private modules under `GOPRIVATE`), skipping the main module and the Go toolchain itself.
 - **RubyGems** — from `Gemfile.lock` (each `GEM` section whose `remote:` is `https://rubygems.org/` or Decant, excluding `GIT`, `PATH`, and private `remote:` sections), or from `bundle list` compared against the `Gemfile` to mark direct versus transitive gems, with any platform suffix (such as `-x86_64-linux-gnu`) stripped from the version.
 - **Rust (Cargo)** — from `Cargo.lock` or `cargo metadata --locked --format-version 1`, keeping only packages whose `source` is `registry+https://github.com/rust-lang/crates.io-index` (skipping workspace, path, Git, and private-registry crates).
+- **Composer** — from `composer.lock` or `composer show --locked --format=json` (compared against `composer.json` to tell direct from transitive dependencies). It excludes path, Version Control System (VCS), and private-repository packages as well as PHP platform requirements (`php`, `ext-*`, `lib-*`), and keeps each version string as Composer records it (including any leading `v`).
 - **Docker** — each image's `sha256:...` digest.
 
 Next, the agent sends only those resolved public versions—plus any `NU1603`-skipped version with a clear public origin—to Decant's local read-only check route (`POST http://127.0.0.1:4874/-/decant/v1/check`, or your active port when copied from the app, using `Content-Type: application/json`). It never sends URLs, tokens, or credentials. It also gathers exact versions pulled or blocked through Decant earlier in the same agent session that are no longer in the project (along with request IDs when available) and checks them separately.
@@ -254,7 +293,7 @@ At all three levels, before modifying any file, the agent captures the starting 
 The agent never assumes a newer release is safe. Every candidate version must pass Decant's check with `data` set to `"complete"`, sit outside every Critical and High advisory's affected ranges, have no Critical, High, or malware findings, and not be refused by Decant (`withhold` is `false`). Under **Fix it for me**, a candidate fixing a Medium, Low, or Unrated finding must also clear that finding and introduce no finding at or above its severity. It handles each case as follows:
 
 - **Direct dependency** — picks the lowest usable version at or above the current one within your project's constraints, or rolls back if none exists. When nothing satisfies the constraints, it adjusts the constraint as narrowly as possible (automatically under **Fix it for me** and **Critical and High**, or proposed for your approval under **Triaged fixes**).
-- **Transitive dependency** — upgrades the parent package that pulls it in, or pins it using npm `overrides`, a pip constraints file, Maven `dependencyManagement`, a direct NuGet `PackageReference` or Central Package Management, `go get module@version` followed by `go mod tidy`, a `Gemfile` constraint followed by `bundle update --conservative <gem>`, or `cargo update -p crate --precise version`.
+- **Transitive dependency** — upgrades the parent package that pulls it in, or pins it using npm `overrides`, a pip constraints file, Maven `dependencyManagement`, a direct NuGet `PackageReference` or Central Package Management, `go get module@version` followed by `go mod tidy`, a `Gemfile` constraint followed by `bundle update --conservative <gem>`, `cargo update -p crate --precise version`, or `composer update vendor/package --with-dependencies` (adding a constraint in `composer.json` when needed).
 - **Docker image** — proposes a newer tag, pulls it through Decant, and checks its digest. It reports the image fixed only after receiving a complete, clean check result.
 - **No usable version** — under **Fix it for me** and **Critical and High**, replaces the package only when the change is bounded and the build and tests pass (a broad architectural rewrite still requires your approval); otherwise it leaves the package unchanged and documents the remaining risk along with any mitigation from the advisory. Under **Triaged fixes**, it proposes replacing, removing, or accepting the risk and waits for your decision.
 - **Malware** — warns you immediately that the code may already have executed and recommends rotating every secret your environment can reach. **Fix it for me** and **Critical and High** remove or replace the package; **Triaged fixes** removes it only with your consent.
@@ -265,7 +304,7 @@ When finished, the agent summarizes each package's old and new versions and whet
 
 ### What "not verified" means
 
-Before sending anything to Decant, the agent checks each dependency's origin locally and submits only entries resolved from the eight public registries Decant proxies. Every git, file, link, workspace, private-registry, and unknown-origin entry stays off the check request and goes straight into **Not verified**. If your project configures another index, repository, or source and the agent cannot confirm which source served a package, that entry's origin counts as unknown.
+Before sending anything to Decant, the agent checks each dependency's origin locally and submits only entries resolved from the nine public registries Decant proxies. Every git, file, link, workspace, private-registry, and unknown-origin entry stays off the check request and goes straight into **Not verified**. If your project configures another index, repository, or source and the agent cannot confirm which source served a package, that entry's origin counts as unknown.
 
 The **Not verified** list records every item whose safety could not be confirmed, along with why:
 
@@ -415,6 +454,6 @@ Any local process or user on this Mac can pull packages and container images thr
 
 ### Storage and data sources
 
-- **Local files:** Decant stores policy, audit history, advisory data, and cached packages in `~/Library/Application Support/Decant/`. This directory is separate from any server installation. The console uses no account, password, bootstrap token, or configuration file. On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured `4.39 MiB` of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For Rust crates, `BenchmarkPerfOSVCargoFirstLoad` measured `1.20 MiB` (`1.195 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files).
-- **Network connections:** Decant contacts the eight public upstream registries for requested packages, syncs OSV advisory data, and fetches the Cybersecurity and Infrastructure Security Agency (CISA) watchlist. Opening **Settings** also contacts GitHub to check for a new release, and downloading an update contacts GitHub's download hosts. First launch can take time while advisory data loads; refresh **Home** to check coverage. By default, Decant allows pulls when advisory data is unavailable and records the gap—you can change this under **Settings**.
-- **Desktop vs. server scope:** Decant Desktop supports the eight public sources listed above. Helm, private upstreams, user administration, token issuance, approval queues, and audit snapshot downloads remain server features.
+- **Local files:** Decant stores policy, audit history, advisory data, and cached packages in `~/Library/Application Support/Decant/`. This directory is separate from any server installation. The console uses no account, password, bootstrap token, or configuration file. On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured `4.39 MiB` of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For Rust crates, `BenchmarkPerfOSVCargoFirstLoad` measured `1.20 MiB` (`1.195 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For PHP Composer, `BenchmarkPerfOSVComposerFirstLoad` measured `16.17 MiB` of average first-load SQLite advisory database growth per operation in a fresh database (including remaining WAL and SHM files).
+- **Network connections:** Decant contacts the nine public upstream registries for requested packages, syncs OSV advisory data, and fetches the Cybersecurity and Infrastructure Security Agency (CISA) watchlist. Opening **Settings** also contacts GitHub to check for a new release, and downloading an update contacts GitHub's download hosts. First launch can take time while advisory data loads; refresh **Home** to check coverage. By default, Decant allows pulls when advisory data is unavailable and records the gap—you can change this under **Settings**.
+- **Desktop vs. server scope:** Decant Desktop supports the nine public sources listed above. Helm, private upstreams, user administration, token issuance, approval queues, and audit snapshot downloads remain server features.

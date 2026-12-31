@@ -106,6 +106,12 @@ Unlike registries that publish a file digest in package metadata, `proxy.golang.
 
 Keep HTTPS enabled on your Go upstream so the first download is authenticated in transit, and keep the `go` command's normal verification enabled against `go.sum` and `sum.golang.org` (`GOSUMDB`). Because Decant answers `/sumdb/` requests with HTTP `404`, the `go` command contacts `sum.golang.org` directly to check module hashes.
 
+### Understand PHP Composer archive integrity verification
+
+When upstream Composer 2 metadata publishes a valid 40-character hexadecimal Secure Hash Algorithm 1 (SHA-1) `dist.shasum`, Decant verifies the downloaded archive bytes against that digest. Many Packagist packages—especially GitHub archive distributions—omit `dist.shasum` or leave it empty or `null`. Because Decant configures `composer` repositories with local hashing enabled (`AllowLocalHash`), Decant computes and records a local SHA-256 digest (`LocalSHA256`) on the first complete download when `dist.shasum` is absent, empty, or `null`, then serves those cached bytes on subsequent requests until the cache is purged. Keep HTTPS enabled on both `repositories[].upstream` and `repositories[].artifact_origins` (such as `https://codeload.github.com/`) so that first download is authenticated in transit.
+
+If a version publishes a nonempty `dist.shasum` that is malformed (not a valid 40-character hexadecimal SHA-1 digest), Decant treats its archive as unusable and omits the version from served metadata (or omits its `dist` object for a metapackage). If a metadata document maps the same rewritten archive key (`dist/<vendor>/<package>/<version>/<reference>.<type>`) to entries with conflicting upstream URLs or integrity specifications, Decant rejects the archive lookup rather than serving ambiguous bytes.
+
 ### Isolate and monitor the blob cache volume
 
 Decant limits each individual cached artifact or image blob to 4 GiB (and Helm chart archives to 16 MiB), but it has **no total disk budget and no automatic cache eviction**.
@@ -140,14 +146,15 @@ Set `failure_mode` to `fail_closed` for `oci` (and `helm` if charts referencing 
 
 ### Understand advisory severity ratings and keep malware hard-blocked
 
-For OSV advisories (npm, Python Package Index (PyPI), Maven, NuGet, Go, RubyGems, and Rust crates (Cargo)), Decant reads severity **only** from GitHub's `database_specific.severity` field (`LOW`, `MODERATE`/`MEDIUM`, `HIGH`, `CRITICAL`). It does not parse Common Vulnerability Scoring System (CVSS) vectors. Any OSV advisory without that field is recorded as `unrated`.
+For OSV advisories (npm, Python Package Index (PyPI), Maven, NuGet, Go, RubyGems, Rust crates (Cargo), and PHP Composer), Decant reads severity **only** from GitHub's `database_specific.severity` field (`LOW`, `MODERATE`/`MEDIUM`, `HIGH`, `CRITICAL`). It does not parse Common Vulnerability Scoring System (CVSS) vectors. Any OSV advisory without that field is recorded as `unrated`.
 
-By default, Decant's `thresholds` block at `high` and warn at `medium`, and leave `unrated_as` unset. When `unrated_as` is unset, an unrated finding alone triggers neither warn nor block, so a "block at High" setting allows unrated advisories through. This matters especially for Go and Rust crates:
+By default, Decant's `thresholds` block at `high` and warn at `medium`, and leave `unrated_as` unset. When `unrated_as` is unset, an unrated finding alone triggers neither warn nor block, so a "block at High" setting allows unrated advisories through. This matters especially for Go, Rust crates, and PHP Composer:
 
 - Records from the Go Vulnerability Database (`GO-`) do not carry GitHub's `database_specific.severity` field, so `GO-` advisories without a matching `GHSA-` record are **Unrated**.
 - Many records from the RustSec Advisory Database (`RUSTSEC-`) without a matching `GHSA-` record also carry no GitHub severity rating and are **Unrated**.
+- Records from the Drupal Advisory Database (`DRUPAL-`, such as `DRUPAL-CORE-` or `DRUPAL-CONTRIB-`) likewise carry no GitHub severity rating, so those without a matching `GHSA-` record are **Unrated**.
 
-Because an ecosystem-specific entry under `thresholds` (such as `thresholds.go`, `thresholds.rubygems`, or `thresholds.cargo`) replaces the default threshold object entirely instead of merging with it, specify `block_at` (for example, `high`) and `warn_at` (for example, `medium`) alongside `unrated_as: high`. Leaving `block_at` unset leaves it empty and allows advisories through.
+Because an ecosystem-specific entry under `thresholds` (such as `thresholds.go`, `thresholds.rubygems`, `thresholds.cargo`, or `thresholds.composer`) replaces the default threshold object entirely instead of merging with it, specify `block_at` (for example, `high`) and `warn_at` (for example, `medium`) alongside `unrated_as: high`. Leaving `block_at` unset leaves it empty and allows advisories through.
 
 OSV malware advisories (`MAL-*`) are blocked regardless of severity rating only in enforcing repositories while `malware` remains in `hard_block_classes` (the default); report-only repositories still serve hard-blocked malware while logging the would-be block. **Always keep `malware` in `hard_block_classes`** when changing **Settings** or calling `PUT /api/v1/settings` (which replaces the entire settings document). If your policy also requires blocking or warning on unrated vulnerability advisories, set `unrated_as` in **Settings** (`thresholds.<ecosystem>.unrated_as`).
 
@@ -203,6 +210,16 @@ When enforcing policy for Rust crates, watch for Cargo-specific bypass paths and
   ```
 
   When a client sends a credential, Decant's `config.json` includes `"auth-required": true` with `Cache-Control: private, no-store` and `Vary: Authorization`. If an unauthenticated request reaches a protected repository, Decant answers HTTP `401` with `WWW-Authenticate: Cargo realm="decant"` so Cargo retries with its configured credential provider. Do not send credentials to Decant Desktop, which accepts only anonymous loopback pulls.
+
+### Prevent PHP Composer bypasses, authenticate pulls, and understand limits
+
+When enforcing policy for PHP Composer 2, account for five Composer-specific bypass paths, protocol limits, and authentication details:
+
+- **Regenerate existing `composer.lock` files through Decant.** A `composer.lock` file generated without Decant embeds upstream `dist` archive URLs directly. Running `composer install` against that lockfile downloads archives straight from upstream hosts, bypassing Decant with no policy check and no audit event, until you regenerate or update the lockfile through Decant.
+- **Disable `packagist.org` explicitly.** Omitting `"packagist.org": false` from Composer's `repositories` configuration leaves Packagist enabled as a fallback, letting Composer resolve or download packages directly from Packagist.
+- **Control non-Composer repositories, `--prefer-source`, and local caches.** Version Control System (VCS), `path`, and `artifact` repositories declared in `composer.json` bypass Decant. Because Decant strips `source` blocks and `dist.mirrors` from served `p2/<vendor>/<package>.json` metadata (and copies only package lists, advisory and filter settings, and client notices from the upstream `packages.json`, dropping `mirrors`, legacy Composer 1 provider fields, and anything it does not recognize), `--prefer-source` clones directly from source repositories only when source metadata is still available—such as from an existing `composer.lock` or another configured repository. A local repository definition or pre-cached archive in `COMPOSER_CACHE_DIR` can also satisfy an install without contacting Decant. Block direct outbound internet egress from build hosts and developer machines where policy enforcement is required, and clear or isolate `COMPOSER_CACHE_DIR` in clean builds. Note that Decant preserves `security-advisories` and `filter` entries in `packages.json` and resolves their relative URL fields against the upstream host, so restricting client outbound traffic solely to Decant can prevent Composer's optional client-side advisory and filter requests.
+- **Branch metadata (`~dev.json`) is not supported.** Decant serves Composer 2 release metadata (`p2/<vendor>/<package>.json`) and rejects `p2/<vendor>/<package>~dev.json` branch metadata requests (as well as Composer 1 provider paths). Pin dependencies to tagged releases rather than dev branches when routing through Decant.
+- **Authenticate pulls to Decant Server with HTTP Basic credentials.** When anonymous access is disabled for the repository or the requesting source address is outside an allowed anonymous range, Decant Server challenges unauthenticated Composer requests with HTTP `401` and `WWW-Authenticate: Basic realm="decant"`. Supply a pull token through Composer's `auth.json` (`http-basic` for your gateway host) or the `COMPOSER_AUTH` environment variable using `__token__` as the username and the token secret as the password (`__token__:<secret>`). Do not commit credentials into `composer.json`.
 
 ### Schedule audit exports before the retention cutoff
 
