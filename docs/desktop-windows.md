@@ -87,7 +87,7 @@ Copy confirmation notices inside the console also name `Ctrl+V` and `Ctrl+C` (fo
 
 ## Try a pull
 
-Open **Home → Local gateway** to confirm the badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same eight public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, `http://127.0.0.1:4874/rubygems/` for RubyGems, and `sparse+http://127.0.0.1:4874/cargo/` for Rust crates; see the full table in [Try a pull](desktop.md#try-a-pull)).
+Open **Home → Local gateway** to confirm the badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same nine public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, `http://127.0.0.1:4874/rubygems/` for RubyGems, `sparse+http://127.0.0.1:4874/cargo/` for Rust crates, and `http://127.0.0.1:4874/composer/` for Composer; see the full table in [Try a pull](desktop.md#try-a-pull)).
 
 ![Decant Desktop on Windows Home page showing the Local gateway Listening badge, advisory coverage statuses, the npm registry address with its Copy button, and Pulled packages and Audit trail in the left sidebar](images/desktop-windows/home-local-gateway.png)
 
@@ -197,9 +197,44 @@ If you launched Decant with `-port`, replace `4874` with your chosen port.
 
 Git dependencies, path dependencies, and other `[registries]` entries bypass Decant. Local pulls through Decant Desktop require no credentials.
 
+## Composer (PHP)
+
+Decant proxies public PHP Composer 2 downloads from Packagist (`https://repo.packagist.org/`) and GitHub package archives (`https://codeload.github.com/`) at `http://127.0.0.1:4874/composer/`. It works with both Composer 2.11+ and Composer 2.2 Long-Term Support (LTS).
+
+To route a project's Composer downloads through Decant Desktop, disable `packagist.org`, add Decant as a `composer` repository, and set `"secure-http": false` in `composer.json`:
+
+```json
+{
+  "repositories": [
+    {"packagist.org": false},
+    {
+      "type": "composer",
+      "url": "http://127.0.0.1:4874/composer/"
+    }
+  ],
+  "config": {
+    "secure-http": false
+  }
+}
+```
+
+You can also apply the same settings in PowerShell with `composer config`:
+
+```powershell
+composer config repositories.packagist false
+composer config repositories.decant composer http://127.0.0.1:4874/composer/
+composer config secure-http false
+```
+
+If you launched Decant with `-port`, replace `4874` with your chosen port.
+
+Because Composer applies `"secure-http": false` across the entire configuration scope—permitting plain HTTP for all repositories in that scope, not just the loopback gateway—keep it in an isolated temporary configuration rather than setting it globally or committing it into shared projects. Never commit temporary local overrides or put credentials in `composer.json`. If your project already has a `composer.lock` file generated without Decant, that lockfile embeds upstream `dist` URLs directly and bypasses Decant during `composer install`. Run `composer update --lock` through Decant first to refresh metadata and lockfile hashes while keeping currently locked package versions; a full `composer update` also refreshes the URLs, but can upgrade dependency versions.
+
+Local pulls through Decant Desktop require no credentials. If you also connect Composer to a remote HTTPS Decant Server that requires authentication, store `http-basic` credentials in `auth.json` (or the `COMPOSER_AUTH` environment variable) and never commit credentials into `composer.json` or source control.
+
 ## Coding agent skills
 
-Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS and Linux, covering all eight supported public sources (including RubyGems, Bundler, and Cargo). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to inspect either skill offline, or select **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
+Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS and Linux, covering all nine supported public sources (including RubyGems, Bundler, Cargo, and Composer). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to inspect either skill offline, or select **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
 
 ![Decant Desktop on Windows Home page Coding agent panel highlighting Copy install skill, Copy vulnerability skill, Preview install skill, and Preview vulnerability skill](images/desktop-windows/coding-agent-skills.png)
 
@@ -253,7 +288,7 @@ Uninstalling removes `%LocalAppData%\Programs\Decant` and its shortcuts, while k
 
 - **Installed application, skills, and licence files:** `%LocalAppData%\Programs\Decant` — holds `Decant.exe`, `unins000.exe`, `skills\`, and licence and notice files (`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `LICENSES\`, and `licences\`).
 - **User data:** `%LocalAppData%\Decant` — Decant uses `%LocalAppData%` instead of `%AppData%` so local cache and database files do not roam to other computers:
-    - **Database and package cache:** `desktop.db` and `blobs\` (with `.decant-lock` inside `blobs\`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For Rust crates, `BenchmarkPerfOSVCargoFirstLoad` measured `1.20 MiB` (`1.195 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files).
+    - **Database and package cache:** `desktop.db` and `blobs\` (with `.decant-lock` inside `blobs\`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For Rust crates, `BenchmarkPerfOSVCargoFirstLoad` measured `1.20 MiB` (`1.195 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For PHP Composer, `BenchmarkPerfOSVComposerFirstLoad` measured `16.17 MiB` of average first-load SQLite advisory database growth per operation in a fresh database (including remaining WAL and SHM files).
     - **Trivy database cache:** `%LocalAppData%\Decant\trivy`.
     - **WebView2 browser profile:** `%LocalAppData%\Decant\webview`.
     - **Update folder:** `%LocalAppData%\Decant\update` (not used for downloads on Windows).
@@ -262,4 +297,4 @@ To reset Decant to a fresh state, close Decant Desktop and remove `%LocalAppData
 
 ### Local access and data sources
 
-Local gateway access rules, the read-only vulnerability check route (`POST /-/decant/v1/check`), upstream data sources (the eight public registries, OSV advisories, the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) watchlist, plus GitHub Application Programming Interface (API) checks when opening **Settings**), and the list of server-only features match macOS, using the Windows storage and Trivy paths listed above. See [Local access and storage](desktop.md#local-access-and-storage) ([What is reachable on the local port](desktop.md#what-is-reachable-on-the-local-port) and [Storage and data sources](desktop.md#storage-and-data-sources)).
+Local gateway access rules, the read-only vulnerability check route (`POST /-/decant/v1/check`), upstream data sources (the nine public registries, OSV advisories, the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) watchlist, plus GitHub Application Programming Interface (API) checks when opening **Settings**), and the list of server-only features match macOS, using the Windows storage and Trivy paths listed above. See [Local access and storage](desktop.md#local-access-and-storage) ([What is reachable on the local port](desktop.md#what-is-reachable-on-the-local-port) and [Storage and data sources](desktop.md#storage-and-data-sources)).

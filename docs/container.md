@@ -33,7 +33,7 @@ To let people sign in through an external identity provider after local setup, s
 
 ## Add a package repository
 
-Decant Server has no built-in repository defaults. Every repository you want the gateway to serve must be declared in `repositories` inside `/etc/decant/config.json` with its `id`, `ecosystem`, and `upstream`. The gateway serves package repositories—npm, Python Package Index (PyPI), Maven, NuGet, Go modules, Ruby gems, Rust crates (Cargo), and index-mode Helm—under `/<id>/`, while Open Container Initiative (OCI) container image repositories and OCI-mode Helm charts are served under `/v2/<id>/`.
+Decant Server has no built-in repository defaults. Every repository you want the gateway to serve must be declared in `repositories` inside `/etc/decant/config.json` with its `id`, `ecosystem`, and `upstream`. The gateway serves package repositories—npm, Python Package Index (PyPI), Maven, NuGet, Go modules, Ruby gems, Rust crates (Cargo), PHP packages (Composer 2), and index-mode Helm—under `/<id>/`, while Open Container Initiative (OCI) container image repositories and OCI-mode Helm charts are served under `/v2/<id>/`.
 
 ### Go modules
 
@@ -134,17 +134,63 @@ export CARGO_REGISTRIES_DECANT_TOKEN="<token>"
 
 Git dependencies, path dependencies, and other `[registries]` entries bypass Decant.
 
+### PHP packages (Composer 2)
+
+Add an entry to `repositories` in `config.json`, including `artifact_origins` so Decant can fetch GitHub-hosted distribution archives from `codeload.github.com`:
+
+```json
+{
+  "id": "composer",
+  "ecosystem": "composer",
+  "upstream": "https://repo.packagist.org/",
+  "artifact_origins": {
+    "https://codeload.github.com/": "https://codeload.github.com/"
+  }
+}
+```
+
+Decant leaves a version out of the package metadata when its archive is neither under `upstream` nor under a listed origin. With only `codeload.github.com` listed, packages whose archives live on another host, such as GitLab or Bitbucket, therefore have no installable versions. You can add another host to `artifact_origins`, but archive addresses that need a query string, which GitLab uses, are not supported.
+
+The gateway serves this repository under `/<id>/` (for example, `https://packages.example.org/composer/`).
+
+Issue a repository-scoped pull token for the Composer repository and configure HTTP Basic authentication in Composer's `auth.json` (in `COMPOSER_HOME` or your project directory, with permissions restricted to your user via `chmod 600`):
+
+```json
+{
+  "http-basic": {
+    "packages.example.org": {
+      "username": "__token__",
+      "password": "<token>"
+    }
+  }
+}
+```
+
+Point `composer.json` at Decant and disable the default Packagist repository so Composer does not fall back to `repo.packagist.org`:
+
+```json
+{
+  "repositories": [
+    { "packagist.org": false },
+    { "type": "composer", "url": "https://packages.example.org/composer/" }
+  ]
+}
+```
+
+If the project already has a `composer.lock`, regenerate or update it through Decant (for example, with `composer update`) because existing lockfiles embed upstream archive URLs that bypass Decant during `composer install`.
+
 ## Plan memory and disk
 
-Each configured ecosystem backed by Open Source Vulnerabilities (OSV)—`npm`, `PyPI`, `Maven`, `NuGet`, `Go`, `RubyGems`, and `crates.io`—adds advisory records to the SQLite database; Decant Server skips OSV source creation for OCI and Helm repositories. Downloaded package archives and artifacts are cached in `blob_dir`. The table below records measured Decant Server resource usage on Linux `x86_64` (`go1.27.5`, 10 samples), with Decant Desktop figures noted where measured.
+Each configured ecosystem backed by Open Source Vulnerabilities (OSV)—`npm`, `PyPI`, `Maven`, `NuGet`, `Go`, `RubyGems`, `crates.io`, and `Packagist` (PHP packages)—adds advisory records to the SQLite database; Decant Server skips OSV source creation for OCI and Helm repositories. Downloaded package archives and artifacts are cached in `blob_dir`. The table below records measured Decant Server resource usage on Linux `x86_64` (`go1.27.5`, 10 samples), with Decant Desktop figures noted where measured.
 
 | Ecosystem | Advisory database growth | Post-sync heap usage after initial load | Peak resident set size (RSS) during client run |
 | --- | --- | --- | --- |
 | `go` (Go modules) | `4.39 MiB` (`4.391 MiB` / `4,603,904` bytes) for the full OSV `Go` export (10,299 records, 13.4 MB `all.zip`) | `40.1 MiB` measured post-sync heap usage (maximum `HeapInuse` sampled after each sync completes: `40.05 MiB` in `BenchmarkPerfOSVGoFirstLoad`; first load time `127.1 ms`) | `76.2 MiB` median (`76.24 MiB` across 10 cold 109-module `go mod download` runs); `84.1 MiB` (`88,195,072` bytes) in a single observation started concurrently with the initial advisory load (`client-during-load.txt`, `feed=unavailable`) |
 | `rubygems` (Ruby gems) | `3.238 MiB` average SQLite database growth per operation (fresh database including write-ahead log (WAL) and shared-memory (SHM) files) for the OSV `RubyGems` export (`all.zip` `5,502,179` bytes) | `23.98 MiB` measured post-sync heap usage (maximum `HeapInuse` sampled after each sync completes in `BenchmarkPerfOSVRubyGemsFirstLoad`; first load time `44.91 ms`) | `79.76 MiB` median for Decant Server across 10 `ruby-load` client replay runs (down `-19.8%` from `99.40 MiB` baseline); Decant Desktop measured `239.2 MiB` on Linux (down `-10.9%` from `268.6 MiB` baseline) and `170.3 MiB` on macOS (Apple M2 Max, down `-15.0%` from `200.3 MiB` baseline) |
 | `cargo` (Rust crates) | `1.195 MiB` average per operation for the full OSV `crates.io` export (3,391 records, `4.22 MB` / `4,217,195`-byte `all.zip`; fresh SQLite database including Write-Ahead Log (WAL) and shared-memory (SHM) files) | `16.27 MiB` measured post-sync heap usage (`HeapInuse` in `BenchmarkPerfOSVCargoFirstLoad`; first load time `34.70 ms`) | `83.11 MiB` median (`ClientRun/cargo/decant`, 10 samples; `-25.0%` vs `110.83 MiB` baseline); Decant Desktop on Linux peak RSS `264.8 MiB` (`-7.4%` vs `285.8 MiB` baseline) |
+| `composer` (PHP packages) | `16.17 MiB` average SQLite database growth per operation on a fresh database including Write-Ahead Logging (WAL) and shared-memory (SHM) files (`PerfOSVComposerFirstLoad`, pinned 2026-12-30 OSV `Packagist` export) | `40.12 MiB` measured post-sync heap usage (`HeapInuse` in `PerfOSVComposerFirstLoad`; first load time `161.1 ms`) | `108.6 MiB` median for Decant Server (down `-52.8%` from `230.1 MiB` baseline across 10 cold `composer-load` runs); `279.5 MiB` for Decant Desktop on Linux (down `-30.6%` from `402.8 MiB` baseline) |
 
-**Measurement method:** Offline recorded upstreams and pinned OSV snapshots served locally via `scripts/load-runner`, measuring peak process RSS across 10 fresh-cache rounds of each client workload—the 109-module `go mod download` workload (~`95 MiB` / `94.88 MiB` across 109 `.zip` archives, `99,487,698` bytes total), the `ruby-load` `bundle cache --no-install` replay (`129` lockfile artifacts totaling `78,466,560` bytes out of `130` recorded `.gem` files totaling `78,893,056` bytes, including `bundler-4.1.4.gem`, across `489` total recorded files totaling `107.17 MiB` / `112,376,317` bytes), and the `cargo-load` replay (`312` recorded index files totaling `25.11 MiB` / `26,326,245` bytes and `268` `.crate` artifacts totaling `34,391,364` bytes)—and SQLite database growth via `BenchmarkPerfOSVGoFirstLoad`, `BenchmarkPerfOSVRubyGemsFirstLoad`, and `BenchmarkPerfOSVCargoFirstLoad`. The Rust crates figures were measured before that work was rebased onto the Ruby gems advisory loader.
+**Measurement method:** Offline recorded upstreams and pinned OSV snapshots served locally via `scripts/load-runner`, measuring peak process RSS across 10 fresh-cache rounds of each client workload—the 109-module `go mod download` workload (~`95 MiB` / `94.88 MiB` across 109 `.zip` archives, `99,487,698` bytes total), the `ruby-load` `bundle cache --no-install` replay (`129` lockfile artifacts totaling `78,466,560` bytes out of `130` recorded `.gem` files totaling `78,893,056` bytes, including `bundler-4.1.4.gem`, across `489` total recorded files totaling `107.17 MiB` / `112,376,317` bytes), the `cargo-load` replay (`312` recorded index files totaling `25.11 MiB` / `26,326,245` bytes and `268` `.crate` artifacts totaling `34,391,364` bytes), and the 107-package `composer-load` replay (`232` recorded files totaling `25.07 MiB` / `26,289,596` bytes)—and SQLite database growth via `BenchmarkPerfOSVGoFirstLoad`, `BenchmarkPerfOSVRubyGemsFirstLoad`, `BenchmarkPerfOSVCargoFirstLoad`, and `BenchmarkPerfOSVComposerFirstLoad`. The Rust crates and PHP packages figures were measured before that work was rebased onto the Ruby gems advisory loader.
 
 Plan `blob_dir` disk capacity separately for the distinct package and module archives your teams pull, because Decant does not evict cached blobs automatically. See [isolate and monitor the blob cache volume](hardening.md#isolate-and-monitor-the-blob-cache-volume).
 

@@ -84,7 +84,7 @@ Copy confirmation notices inside the console also refer to `Ctrl+V` and `Ctrl+C`
 
 ## Try a pull
 
-Open **Home → Local gateway** to confirm the gateway badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same eight public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, `http://127.0.0.1:4874/rubygems/` for RubyGems, and `sparse+http://127.0.0.1:4874/cargo/` for Rust crates; see the full table in [Try a pull](desktop.md#try-a-pull)).
+Open **Home → Local gateway** to confirm the gateway badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same nine public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, `http://127.0.0.1:4874/rubygems/` for RubyGems, `sparse+http://127.0.0.1:4874/cargo/` for Rust crates, and `http://127.0.0.1:4874/composer/` for Composer; see the full table in [Try a pull](desktop.md#try-a-pull)).
 
 ![Decant Desktop on Linux Home page showing the Local gateway Listening badge, advisory coverage statuses, the npm registry address with its Copy button, and Pulled packages and Audit trail in the left sidebar](images/desktop-linux/home-local-gateway.png)
 
@@ -181,9 +181,42 @@ If you launched Decant with `-port`, replace `4874` with your chosen port.
 
 Git dependencies, path dependencies, and other `[registries]` entries bypass Decant.
 
+## Composer (PHP)
+
+Decant proxies public PHP Composer 2 downloads from Packagist (`https://repo.packagist.org/`) and GitHub package archives (`https://codeload.github.com/`) at `http://127.0.0.1:4874/composer/`. It works with both Composer 2.11+ and Composer 2.2 Long-Term Support (LTS).
+
+To route a project's Composer downloads through Decant Desktop, disable `packagist.org`, add Decant as a `composer` repository, and set `"secure-http": false` in `composer.json`:
+
+```json
+{
+  "repositories": [
+    {"packagist.org": false},
+    {
+      "type": "composer",
+      "url": "http://127.0.0.1:4874/composer/"
+    }
+  ],
+  "config": {
+    "secure-http": false
+  }
+}
+```
+
+You can also apply the same settings with `composer config`:
+
+```sh
+composer config repositories.packagist false
+composer config repositories.decant composer http://127.0.0.1:4874/composer/
+composer config secure-http false
+```
+
+If you launched Decant with `-port`, replace `4874` with your chosen port.
+
+Because Composer applies `"secure-http": false` across the entire configuration scope—permitting plain HTTP for all repositories in that scope, not just the loopback gateway—keep it in an isolated temporary configuration rather than setting it globally or committing it into shared projects. Never commit temporary local overrides or put credentials in `composer.json`. If your project already has a `composer.lock` file generated without Decant, that lockfile embeds upstream `dist` URLs directly and bypasses Decant during `composer install`. Run `composer update --lock` through Decant first to refresh metadata and lockfile hashes while keeping currently locked package versions; a full `composer update` also refreshes the URLs, but can upgrade dependency versions.
+
 ## Coding agent skills
 
-Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS, covering all eight supported public sources (including RubyGems, Bundler, and Cargo). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to read either skill offline, or choose **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
+Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS, covering all nine supported public sources (including RubyGems, Bundler, Cargo, and Composer). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to read either skill offline, or choose **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
 
 ![Decant Desktop on Linux Home page Coding agent panel highlighting Copy install skill, Copy vulnerability skill, Preview install skill, and Preview vulnerability skill](images/desktop-linux/coding-agent-skills.png)
 
@@ -236,7 +269,7 @@ Open **Settings → Local cache** to see how much disk space Decant's cache uses
 
 Decant follows the XDG Base Directory conventions:
 
-- **Database and package cache:** `desktop.db` and `blobs/` in `$XDG_DATA_HOME/decant` (default `~/.local/share/decant`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For Rust crates, `BenchmarkPerfOSVCargoFirstLoad` measured `1.20 MiB` (`1.195 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files).
+- **Database and package cache:** `desktop.db` and `blobs/` in `$XDG_DATA_HOME/decant` (default `~/.local/share/decant`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For Rust crates, `BenchmarkPerfOSVCargoFirstLoad` measured `1.20 MiB` (`1.195 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For PHP Composer, `BenchmarkPerfOSVComposerFirstLoad` measured `16.17 MiB` of average first-load SQLite advisory database growth per operation in a fresh database (including remaining WAL and SHM files).
 - **Trivy database cache:** `$XDG_CACHE_HOME/decant/trivy` (default `~/.cache/decant/trivy`).
 - **Update downloads and log:** downloaded updates in `$XDG_CACHE_HOME/decant/update` (default `~/.cache/decant/update`) and the update log at `$XDG_CACHE_HOME/decant/update.log` (default `~/.cache/decant/update.log`).
 
