@@ -84,7 +84,7 @@ Copy confirmation notices inside the console also refer to `Ctrl+V` and `Ctrl+C`
 
 ## Try a pull
 
-Open **Home → Local gateway** to confirm the gateway badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same six public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm and `http://127.0.0.1:4874/go/` for Go modules; see the full table in [Try a pull](desktop.md#try-a-pull)).
+Open **Home → Local gateway** to confirm the gateway badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same seven public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, and `http://127.0.0.1:4874/rubygems/` for RubyGems; see the full table in [Try a pull](desktop.md#try-a-pull)).
 
 ![Decant Desktop on Linux Home page showing the Local gateway Listening badge, advisory coverage statuses, the npm registry address with its Copy button, and Pulled packages and Audit trail in the left sidebar](images/desktop-linux/home-local-gateway.png)
 
@@ -127,9 +127,37 @@ If you launched Decant with `-port`, replace `4874` with your chosen port.
 
 Keep `GOSUMDB` at its default so `go` verifies module checksums directly against `sum.golang.org`, and do not append `|direct` to `GOPROXY` (for example, `http://127.0.0.1:4874/go/|direct`), because `go` falls back to direct fetches from source repositories on Hypertext Transfer Protocol (HTTP) `403` refusals. Leave private modules in `GOPRIVATE` or `GONOPROXY`; those modules bypass Decant.
 
+## RubyGems
+
+Decant proxies public RubyGems downloads from `https://rubygems.org/` at `http://127.0.0.1:4874/rubygems/`.
+
+To route a single Bundler command through Decant without modifying Bundler configuration files, pass the mirror environment variable through `env` (the trailing `/` on `RUBYGEMS__ORG/` is required by Bundler 4.1.4):
+
+```sh
+env 'BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/=http://127.0.0.1:4874/rubygems/' bundle install
+```
+
+If your project already defines a mirror for `https://rubygems.org` in its local Bundler configuration (`.bundle/config`), that local setting takes precedence over the environment variable.
+
+To configure the mirror persistently for the current project, run:
+
+```sh
+bundle config set --local mirror.https://rubygems.org http://127.0.0.1:4874/rubygems/
+```
+
+Pass `--global` instead of `--local` to apply the mirror across projects.
+
+To install a gem directly with the `gem` command-line interface (CLI), clear the default sources and point `gem` at Decant:
+
+```sh
+gem install --clear-sources --source http://127.0.0.1:4874/rubygems/ rake
+```
+
+If you launched Decant with `-port`, replace `4874` with your chosen port. In a `Gemfile`, extra `source` blocks pointing to URLs outside the configured `https://rubygems.org` mirror and `git:` gems bypass Decant and fetch directly from those remotes, while `path:` gems bypass Decant by reading local files instead of fetching over the network.
+
 ## Coding agent skills
 
-Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS. On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to read either skill offline, or choose **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
+Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS, covering all seven supported public sources (including RubyGems and Bundler). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to read either skill offline, or choose **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
 
 ![Decant Desktop on Linux Home page Coding agent panel highlighting Copy install skill, Copy vulnerability skill, Preview install skill, and Preview vulnerability skill](images/desktop-linux/coding-agent-skills.png)
 
@@ -182,7 +210,7 @@ Open **Settings → Local cache** to see how much disk space Decant's cache uses
 
 Decant follows the XDG Base Directory conventions:
 
-- **Database and package cache:** `desktop.db` and `blobs/` in `$XDG_DATA_HOME/decant` (default `~/.local/share/decant`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files).
+- **Database and package cache:** `desktop.db` and `blobs/` in `$XDG_DATA_HOME/decant` (default `~/.local/share/decant`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files).
 - **Trivy database cache:** `$XDG_CACHE_HOME/decant/trivy` (default `~/.cache/decant/trivy`).
 - **Update downloads and log:** downloaded updates in `$XDG_CACHE_HOME/decant/update` (default `~/.cache/decant/update`) and the update log at `$XDG_CACHE_HOME/decant/update.log` (default `~/.cache/decant/update.log`).
 
