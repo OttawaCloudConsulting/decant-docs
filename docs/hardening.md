@@ -16,13 +16,13 @@ Deploy by immutable Secure Hash Algorithm 256-bit (SHA-256) digest (`ghcr.io/ott
 
 ## Configure the reverse proxy
 
-Decant serves plain Hypertext Transfer Protocol (HTTP) behind your TLS reverse proxy. Its HTTP servers set a 10-second header-read timeout and a 120-second idle keep-alive timeout, with no global read or write timeout so large package downloads can stream without being cut off and emergency sign-in backoff can complete. Because of this design, several transport and abuse controls belong at the proxy.
+Decant serves plain HTTP behind your TLS reverse proxy. Its HTTP servers set a 10-second header-read timeout and a 120-second idle keep-alive timeout, with no global read or write timeout so large package downloads can stream without being cut off and emergency sign-in backoff can complete. Because of this design, several transport and abuse controls belong at the proxy.
 
 Configure `trusted_proxies` to list only your actual reverse proxies, and strip untrusted forwarding headers at the edge. See [checking the pilot host](cutover.md#check-the-pilot-host-and-identity-provider) for forwarding-header verification.
 
 ### Terminate TLS and enable HTTP Strict Transport Security
 
-Terminate TLS at the reverse proxy for both listeners and send a `Strict-Transport-Security` header for HTTP Strict Transport Security (HSTS) on all Hypertext Transfer Protocol Secure (HTTPS) responses. Decant does not send HSTS headers itself because it serves plain HTTP behind the proxy.
+Terminate TLS at the reverse proxy for both listeners and send a `Strict-Transport-Security` header for HTTP Strict Transport Security (HSTS) on all HTTPS responses. Decant does not send HSTS headers itself because it serves plain HTTP behind the proxy.
 
 ### Isolate and rate-limit the management listener
 
@@ -30,7 +30,7 @@ Restrict network access to the management listener (`listen.api`) so only admini
 
 Apply three sets of limits to the management listener at the reverse proxy:
 
-- **General rate and connection limits on `/api/`.** Decant bounds request body size and read time on the management API (64 KiB and 30 seconds for JavaScript Object Notation (JSON) bodies; 8 MiB and 5 minutes for `POST /api/v1/check`), but it does not apply a general request rate limiter or connection cap to `/api/`.
+- **General rate and connection limits on `/api/`.** Decant bounds request body size and read time on the management API (64 KiB and 30 seconds for JSON bodies; 8 MiB and 5 minutes for `POST /api/v1/check`), but it does not apply a general request rate limiter or connection cap to `/api/`.
 - **Rate limits on `POST /api/v1/sign-in`.** Regular local accounts lock after repeated wrong passwords, while a **break-glass Admin** (an emergency local administrator account) never locks out; instead, consecutive failures trigger an exponential wait starting at 1 second and doubling up to 1 minute per failure. Decant caps waiting attempts at 1 per source address and break-glass account so a single caller cannot lock an administrator out, returning HTTP `429` for extras. However, an attacker who can reach `POST /api/v1/sign-in` from many distinct source addresses can keep extending the wait and delay a legitimate break-glass sign-in. Restricting who can reach `listen.api` and rate-limiting `POST /api/v1/sign-in` at the proxy reduces that risk. Keep the proxy's upstream read timeout on `POST /api/v1/sign-in` above 65 seconds so a legitimate break-glass sign-in waiting in backoff is not disconnected before Decant answers.
 - **Rate limits on `PUT /api/v1/users/{name}/password`** (where `{name}` is any username). Password changes share the same password-hashing worker pool as sign-in, are not covered by Decant's per-source concurrent sign-in cap, and accept setting a password to its current value. Without a proxy rate limit, a signed-in user can loop password changes and slow sign-ins for everyone else.
 
@@ -98,7 +98,7 @@ Set `oidc_providers[].username_claim` to a claim that end users cannot edit at y
 
 Use HTTPS for every package upstream (`repositories[].upstream`), every `repositories[].artifact_origins` target, and the Open Source Vulnerabilities (OSV) advisory feed (`osv.base_url`, which defaults to `https://osv-vulnerabilities.storage.googleapis.com`), just as the [registry guide](registry.md#configure-the-gateway) requires for OCI and Helm registries.
 
-Over plain HTTP, anyone on the network path can replace a package along with the metadata checksums that verify it, or strip advisories from the OSV feed. Decant still allows plain HTTP for loopback testing and air-gapped mirrors, and logs a startup warning (printing scheme and host only, never credentials) for every non-loopback `http://` Uniform Resource Locator (URL) in `osv.base_url`, `repositories[].upstream`, and `repositories[].artifact_origins`. Check startup logs after configuration changes and avoid plain HTTP across any network you do not fully control.
+Over plain HTTP, anyone on the network path can replace a package along with the metadata checksums that verify it, or strip advisories from the OSV feed. Decant still allows plain HTTP for loopback testing and air-gapped mirrors, and logs a startup warning (printing scheme and host only, never credentials) for every non-loopback `http://` URL in `osv.base_url`, `repositories[].upstream`, and `repositories[].artifact_origins`. Check startup logs after configuration changes and avoid plain HTTP across any network you do not fully control.
 
 ### Understand Go module archive integrity and checksum verification
 
@@ -140,11 +140,16 @@ Set `failure_mode` to `fail_closed` for `oci` (and `helm` if charts referencing 
 
 ### Understand advisory severity ratings and keep malware hard-blocked
 
-For OSV advisories (npm, Python Package Index (PyPI), Maven, NuGet, Go, and RubyGems), Decant reads severity **only** from GitHub's `database_specific.severity` field (`LOW`, `MODERATE`/`MEDIUM`, `HIGH`, `CRITICAL`). It does not parse Common Vulnerability Scoring System (CVSS) vectors. Any OSV advisory without that field is recorded as `unrated`.
+For OSV advisories (npm, Python Package Index (PyPI), Maven, NuGet, Go, RubyGems, and Rust crates (Cargo)), Decant reads severity **only** from GitHub's `database_specific.severity` field (`LOW`, `MODERATE`/`MEDIUM`, `HIGH`, `CRITICAL`). It does not parse Common Vulnerability Scoring System (CVSS) vectors. Any OSV advisory without that field is recorded as `unrated`.
 
-By default, Decant's `thresholds` block at `high` and warn at `medium`, and leave `unrated_as` unset. When `unrated_as` is unset, unrated findings never reach a severity threshold, so a "block at High" setting will allow unrated advisories. This is especially important for Go: records from the Go Vulnerability Database (`GO-`) do not carry GitHub's `database_specific.severity` field, so `GO-` advisories without a matching `GHSA-` record are **Unrated** and are served by default unless you set `unrated_as`. Because an ecosystem-specific entry under `thresholds` (such as `thresholds.go` or `thresholds.rubygems`) replaces the default threshold object instead of merging with it, specify `block_at` and `warn_at` alongside any override (for example, `block_at: high`, `warn_at: medium`, and `unrated_as: high` for Go); leaving `block_at` unset leaves it empty and allows advisories through.
+By default, Decant's `thresholds` block at `high` and warn at `medium`, and leave `unrated_as` unset. When `unrated_as` is unset, an unrated finding alone triggers neither warn nor block, so a "block at High" setting allows unrated advisories through. This matters especially for Go and Rust crates:
 
-OSV malware advisories (`MAL-*`) are blocked regardless of severity rating only while `malware` remains in `hard_block_classes` (the default). **Always keep `malware` in `hard_block_classes`** when changing **Settings** or calling `PUT /api/v1/settings` (which replaces the entire settings document). If your policy also requires blocking or warning on unrated vulnerability advisories, set `unrated_as` in **Settings** (`thresholds.<ecosystem>.unrated_as`).
+- Records from the Go Vulnerability Database (`GO-`) do not carry GitHub's `database_specific.severity` field, so `GO-` advisories without a matching `GHSA-` record are **Unrated**.
+- Many records from the RustSec Advisory Database (`RUSTSEC-`) without a matching `GHSA-` record also carry no GitHub severity rating and are **Unrated**.
+
+Because an ecosystem-specific entry under `thresholds` (such as `thresholds.go`, `thresholds.rubygems`, or `thresholds.cargo`) replaces the default threshold object entirely instead of merging with it, specify `block_at` (for example, `high`) and `warn_at` (for example, `medium`) alongside `unrated_as: high`. Leaving `block_at` unset leaves it empty and allows advisories through.
+
+OSV malware advisories (`MAL-*`) are blocked regardless of severity rating only in enforcing repositories while `malware` remains in `hard_block_classes` (the default); report-only repositories still serve hard-blocked malware while logging the would-be block. **Always keep `malware` in `hard_block_classes`** when changing **Settings** or calling `PUT /api/v1/settings` (which replaces the entire settings document). If your policy also requires blocking or warning on unrated vulnerability advisories, set `unrated_as` in **Settings** (`thresholds.<ecosystem>.unrated_as`).
 
 ### Use all-versions rules or fail-closed for must-block packages
 
@@ -180,6 +185,25 @@ When enforcing policy for Ruby gems, account for four RubyGems and Bundler behav
 - **Keep pull tokens out of `Gemfile` and use HTTPS on Decant Server.** For repositories where anonymous access is disabled or the client's source address is outside an allowed anonymous range, Decant Server's RubyGems adapter challenges unauthenticated requests with HTTP `401` and `WWW-Authenticate: Basic realm="decant"`. Configure Bundler credentials per host with `bundle config set --local <url> "__token__:$DECANT_TOKEN"` (which writes to `.bundle/config`) or the equivalent `BUNDLE_<HOST>` environment variable, and pass `--clear-sources --source "https://__token__:${DECANT_TOKEN}@<host>/<repo>/"` when invoking `gem install`. Never commit pull tokens into `Gemfile` or `.bundle/config`, and use HTTPS outside loopback testing.
 - **Gem names are case-sensitive.** Unlike PyPI or NuGet, RubyGems names are kept as written (letter case, `-`, and `_` are distinct), so rules must match the exact gem name.
 
+### Prevent Cargo bypasses and configure credentials
+
+When enforcing policy for Rust crates, watch for Cargo-specific bypass paths and client behaviors:
+
+- **Source replacement redirects only `crates.io`.** Setting `[source.crates-io] replace-with = "decant"` (pointing `[source.decant]` to `sparse+...`) routes only `crates.io` downloads through Decant. Git dependencies (`git = ...`), path dependencies (`path = ...`), alternative registries configured directly under `[registries]`, `cargo install --git`, and pre-populated `CARGO_HOME` caches all bypass Decant with no policy check and no audit event. Block direct outbound internet egress from build hosts and developer environments so Cargo cannot reach external registries or Git hosts directly.
+- **Lockfiles, offline builds, and checksum verification.** Cargo's `--offline` flag blocks network access—so Cargo uses local caches without contacting Decant—while still permitting dependency resolution and `Cargo.lock` updates; `--locked` requires an existing `Cargo.lock` that needs no changes; and `--frozen` combines both. When Cargo downloads a `.crate` tarball through Decant, Cargo verifies the `cksum` SHA-256 digest from the sparse index against the downloaded `.crate` file.
+- **Configure Cargo's token credential provider for Decant Server.** On Decant Server, configure `[registries.decant]` alongside `[source.crates-io]` and export the pull token in `CARGO_REGISTRIES_<NAME>_TOKEN` (for example, `CARGO_REGISTRIES_DECANT_TOKEN` for a registry named `decant`):
+
+  ```toml
+  [source.crates-io]
+  replace-with = "decant"
+
+  [registries.decant]
+  index = "sparse+https://<gateway>/<repository>/"
+  credential-provider = "cargo:token"
+  ```
+
+  When a client sends a credential, Decant's `config.json` includes `"auth-required": true` with `Cache-Control: private, no-store` and `Vary: Authorization`. If an unauthenticated request reaches a protected repository, Decant answers HTTP `401` with `WWW-Authenticate: Cargo realm="decant"` so Cargo retries with its configured credential provider. Do not send credentials to Decant Desktop, which accepts only anonymous loopback pulls.
+
 ### Schedule audit exports before the retention cutoff
 
 When [audit retention](audit-history.md#enable-retention) is enabled (`audit_retention`), starting a new [audit export](audit-history.md#export-a-snapshot) (`POST /api/v1/audit/export` without a `cursor`) whose `since` timestamp is earlier than the current retention cutoff returns HTTP `400`.
@@ -190,9 +214,9 @@ Schedule automated export jobs well before events reach the retention cutoff, an
 
 ## Guidance for exception approvers
 
-Exceptions use dual control: nobody can approve or deny their own request. An approved exception creates an ordinary exact-version `allow` rule scoped to the requester for up to 90 days from approval (default 30 days; approvers can shorten the lifetime). No exception can override a hard-block rule (`block_hard`), a class listed in `hard_block_classes`, or incomplete findings when the ecosystem is set to `fail_closed`. Decant blocks exception requests when a malware finding is already present, though approval does not recheck eligibility (except for Helm chart exceptions tied to a `request_id`); once approved, malware findings stay blocked only while `malware` remains in `hard_block_classes`.
+Exceptions use dual control: nobody can approve or deny their own request. An approved exception creates an ordinary exact-version `allow` rule scoped to the requester for up to 90 days from approval (the API defaults to 30 days when a request omits the duration, while the web console prefills 24 hours; approvers can shorten the lifetime). No exception can override a hard-block rule (`block_hard`), a class listed in `hard_block_classes`, or incomplete findings when the ecosystem is set to `fail_closed`. Decant blocks exception requests when a malware finding is already present, though approval does not recheck eligibility (except for Helm chart exceptions tied to a `request_id`); once approved, malware findings stay blocked only in enforcing repositories while `malware` remains in `hard_block_classes` (report-only repositories still serve hard-blocked malware while logging the would-be block).
 
 Before approving an exception, check two behaviors that can grant broader access than the request text suggests:
 
-- **An exception covers every version spelling that compares equal.** Decant matches exact versions using the ecosystem's version comparer, not only literal string equality. For example, in npm, NuGet, Go, and Helm, build metadata after `+` does not change equality (`1.2.3` also matches `1.2.3+build1`, and in Go `v2.0.0` also matches `v2.0.0+incompatible` and `1.5.2` matches `v1.5.2`); in PyPI, NuGet, and RubyGems, equivalent numeric forms such as `1.0` and `1.0.0` compare equal (and in RubyGems, hyphenated prereleases such as `1.0.0-alpha` compare equal to `1.0.0.pre.alpha`). Make sure allowing every equivalent spelling is acceptable for that package.
+- **An exception covers every version spelling that compares equal.** Decant matches exact versions using the ecosystem's version comparer, not only literal string equality. For example, in npm, NuGet, Go, Cargo, and Helm, build metadata after `+` does not change equality (`1.2.3` also matches `1.2.3+build1`, and in Go `v2.0.0` also matches `v2.0.0+incompatible` and `1.5.2` matches `v1.5.2`); in PyPI, NuGet, and RubyGems, equivalent numeric forms such as `1.0` and `1.0.0` compare equal (and in RubyGems, hyphenated prereleases such as `1.0.0-alpha` compare equal to `1.0.0.pre.alpha`). Make sure allowing every equivalent spelling is acceptable for that package.
 - **An exception for a currently unblocked version waives future threshold findings.** Except for Helm chart exceptions tied to a `request_id` (which require a current chart block and complete image coverage), Decant allows users to request exceptions for package versions that are not currently blocked. Approving such a request writes an `allow` rule that overrides baseline severity thresholds for up to 90 days—pre-emptively waiving future findings that arrive during that window unless blocked by a `block_hard` rule or a class still listed in `hard_block_classes` (so future malware stays blocked only while `malware` remains in `hard_block_classes`). Before approving, check the requested versions with **Explain** (the console breakdown of why a version is allowed or blocked) to confirm each version is actually blocked today for the reason given, shorten the expiry to what is needed, and deny speculative requests.

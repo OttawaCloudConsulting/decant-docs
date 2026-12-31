@@ -87,7 +87,7 @@ Copy confirmation notices inside the console also name `Ctrl+V` and `Ctrl+C` (fo
 
 ## Try a pull
 
-Open **Home → Local gateway** to confirm the badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same seven public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, and `http://127.0.0.1:4874/rubygems/` for RubyGems; see the full table in [Try a pull](desktop.md#try-a-pull)).
+Open **Home → Local gateway** to confirm the badge shows `Listening` and to check advisory coverage, then copy a client Uniform Resource Locator (URL) or pull command. Decant listens on `127.0.0.1:4874` by default and serves the same eight public ecosystem addresses as macOS (such as `http://127.0.0.1:4874/npm/` for npm, `http://127.0.0.1:4874/go/` for Go modules, `http://127.0.0.1:4874/rubygems/` for RubyGems, and `sparse+http://127.0.0.1:4874/cargo/` for Rust crates; see the full table in [Try a pull](desktop.md#try-a-pull)).
 
 ![Decant Desktop on Windows Home page showing the Local gateway Listening badge, advisory coverage statuses, the npm registry address with its Copy button, and Pulled packages and Audit trail in the left sidebar](images/desktop-windows/home-local-gateway.png)
 
@@ -173,9 +173,33 @@ gem install --clear-sources --source http://127.0.0.1:4874/rubygems/ rake
 
 If you launched Decant with `-port`, replace `4874` with your chosen port. In a `Gemfile`, extra `source` blocks pointing to URLs outside the configured `https://rubygems.org` mirror and `git:` gems bypass Decant and fetch directly from those remotes, while `path:` gems bypass Decant by reading local files instead of fetching over the network.
 
+## Rust crates (Cargo)
+
+Decant proxies public Rust crate index metadata from `https://index.crates.io/` and crate downloads from `https://static.crates.io/crates/` through a Cargo sparse registry index at `sparse+http://127.0.0.1:4874/cargo/`. Cargo requires both the `sparse+` prefix and the trailing slash.
+
+To route Cargo through Decant across commands, add the source replacement to a project's `.cargo\config.toml` or your user-level `%USERPROFILE%\.cargo\config.toml`:
+
+```toml
+[source.crates-io]
+replace-with = "decant"
+
+[source.decant]
+registry = "sparse+http://127.0.0.1:4874/cargo/"
+```
+
+To route a single command without editing `.cargo\config.toml`, save those lines to a temporary file (for example, `decant-cargo.toml`) and pass it with `--config` in PowerShell:
+
+```powershell
+cargo --config .\decant-cargo.toml fetch
+```
+
+If you launched Decant with `-port`, replace `4874` with your chosen port.
+
+Git dependencies, path dependencies, and other `[registries]` entries bypass Decant. Local pulls through Decant Desktop require no credentials.
+
 ## Coding agent skills
 
-Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS and Linux, covering all seven supported public sources (including RubyGems and Bundler). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to inspect either skill offline, or select **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
+Decant Desktop includes the same two built-in coding agent skills—written instructions you hand to a coding agent—as on macOS and Linux, covering all eight supported public sources (including RubyGems, Bundler, and Cargo). On **Home → Coding agent**, expand **Preview install skill** or **Preview vulnerability skill** to inspect either skill offline, or select **Copy install skill** or **Copy vulnerability skill** and paste the text into your agent with `Ctrl+V`. See [Coding agent skills](desktop.md#coding-agent-skills) for how both skills work, the available fix levels, and what the vulnerability skill checks and never does.
 
 ![Decant Desktop on Windows Home page Coding agent panel highlighting Copy install skill, Copy vulnerability skill, Preview install skill, and Preview vulnerability skill](images/desktop-windows/coding-agent-skills.png)
 
@@ -229,7 +253,7 @@ Uninstalling removes `%LocalAppData%\Programs\Decant` and its shortcuts, while k
 
 - **Installed application, skills, and licence files:** `%LocalAppData%\Programs\Decant` — holds `Decant.exe`, `unins000.exe`, `skills\`, and licence and notice files (`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `LICENSES\`, and `licences\`).
 - **User data:** `%LocalAppData%\Decant` — Decant uses `%LocalAppData%` instead of `%AppData%` so local cache and database files do not roam to other computers:
-    - **Database and package cache:** `desktop.db` and `blobs\` (with `.decant-lock` inside `blobs\`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files).
+    - **Database and package cache:** `desktop.db` and `blobs\` (with `.decant-lock` inside `blobs\`). On first load of the full Open Source Vulnerabilities (OSV) `Go` export (10,299 records on 2026-12-30), the `BenchmarkPerfOSVGoFirstLoad` benchmark measured 4.39 mebibytes (MiB) of SQLite advisory database growth for Go modules in a fresh database (including SQLite's write-ahead log and shared-memory files). For RubyGems, `BenchmarkPerfOSVRubyGemsFirstLoad` measured `3.24 MiB` (`3.238 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files). For Rust crates, `BenchmarkPerfOSVCargoFirstLoad` measured `1.20 MiB` (`1.195 MiB`) of average first-load SQLite advisory database growth per operation in a fresh database (including remaining Write-Ahead Logging (WAL) and Shared Memory (SHM) files).
     - **Trivy database cache:** `%LocalAppData%\Decant\trivy`.
     - **WebView2 browser profile:** `%LocalAppData%\Decant\webview`.
     - **Update folder:** `%LocalAppData%\Decant\update` (not used for downloads on Windows).
@@ -238,4 +262,4 @@ To reset Decant to a fresh state, close Decant Desktop and remove `%LocalAppData
 
 ### Local access and data sources
 
-Local gateway access rules, the read-only vulnerability check route (`POST /-/decant/v1/check`), upstream data sources (the seven public registries, OSV advisories, the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) watchlist, plus GitHub Application Programming Interface (API) checks when opening **Settings**), and the list of server-only features match macOS, using the Windows storage and Trivy paths listed above. See [Local access and storage](desktop.md#local-access-and-storage) ([What is reachable on the local port](desktop.md#what-is-reachable-on-the-local-port) and [Storage and data sources](desktop.md#storage-and-data-sources)).
+Local gateway access rules, the read-only vulnerability check route (`POST /-/decant/v1/check`), upstream data sources (the eight public registries, OSV advisories, the Cybersecurity and Infrastructure Security Agency (CISA) Known Exploited Vulnerabilities (KEV) watchlist, plus GitHub Application Programming Interface (API) checks when opening **Settings**), and the list of server-only features match macOS, using the Windows storage and Trivy paths listed above. See [Local access and storage](desktop.md#local-access-and-storage) ([What is reachable on the local port](desktop.md#what-is-reachable-on-the-local-port) and [Storage and data sources](desktop.md#storage-and-data-sources)).
