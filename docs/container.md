@@ -179,6 +179,22 @@ Point `composer.json` at Decant and disable the default Packagist repository so 
 
 If the project already has a `composer.lock`, regenerate or update it through Decant (for example, with `composer update`) because existing lockfiles embed upstream archive URLs that bypass Decant during `composer install`.
 
+## Configure bug reporting
+
+By default, **Report a bug** in the web console prepares a reviewable link to Decant's public GitHub issue form. Administrators can redirect or disable it with the top-level `bug_report_url` key in `/etc/decant/config.json`:
+
+```json
+{
+  "bug_report_url": "https://tracker.example.com/new"
+}
+```
+
+- **Omitted or `""` (default):** links open the public GitHub bug report form with reviewed diagnostic details. Set `"off"` instead to disable bug reporting.
+- **An absolute `http` or `https` URL with a host and no user name or password:** the review page opens that exact address with no details added (every signed-in user can see it), keeps **Copy diagnostics** so users can paste details manually, and sends nothing to GitHub.
+- **`"off"`:** removes all **Report a bug** links, the review page, and its `/api/v1/bug-report` Application Programming Interface (API) route.
+
+Any other value stops Decant from starting with an error naming `bug_report_url`. Changing `bug_report_url` requires a restart. For what the review page includes and how users collect logs, see [Report a bug](report-a-bug.md).
+
 ## Plan memory and disk
 
 Each configured ecosystem backed by Open Source Vulnerabilities (OSV)—`npm`, `PyPI`, `Maven`, `NuGet`, `Go`, `RubyGems`, `crates.io`, and `Packagist` (PHP packages)—adds advisory records to the SQLite database; Decant Server skips OSV source creation for OCI and Helm repositories. Downloaded package archives and artifacts are cached in `blob_dir`. The table below records measured Decant Server resource usage on Linux `x86_64` (`go1.27.5`, 10 samples), with Decant Desktop figures noted where measured.

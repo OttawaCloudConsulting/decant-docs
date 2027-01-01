@@ -54,3 +54,4 @@ nav:
       - Backup and restore: recovery.md
       - Hardening: hardening.md
       - Data sources and notices: data-and-notices.md
+  - Report a bug: report-a-bug.md

@@ -116,7 +116,7 @@ If a version publishes a nonempty `dist.shasum` that is malformed (not a valid 4
 
 Decant limits each individual cached artifact or image blob to 4 GiB (and Helm chart archives to 16 MiB), but it has **no total disk budget and no automatic cache eviction**.
 
-In addition, when an authorized consumer requests a container image manifest, Decant queues the image for background scanning *before* evaluating policy. The scan worker downloads the image configuration and layers into `blob_dir` to scan them offline, even if policy will refuse the manifest. No image bytes are ever served to the client before the decision, so enforcement holds, but a permitted consumer can still cause Decant to download and store images that policy refuses.
+In addition, when an authorized consumer requests a container image manifest, Decant queues the image for background scanning *before* evaluating policy (except when an enforced rule blocks every version of that image name, in which case Decant refuses before resolving upstream or queueing a scan). The scan worker downloads the image configuration and layers into `blob_dir` to scan them offline, even if policy will refuse the manifest. No image bytes are ever served to the client before the decision, so enforcement holds, but a permitted consumer can still cause Decant to download and store images that policy refuses.
 
 Give `blob_dir` its own dedicated, monitored filesystem or volume—separate from the root filesystem and from the SQLite database (`database`)—and alert on free space before the volume fills. Keeping the cache separate ensures disk exhaustion in `blob_dir` cannot stop SQLite writes, which would halt policy decisions and audit recording. Coordinate storage layout with the [backup and restore procedure](recovery.md#back-up-the-stopped-host).
 
@@ -166,6 +166,54 @@ In npm specifically, Decant's comparer enforces strict Semantic Versioning (reje
 
 For any package that must be blocked reliably, either write the rule against all versions (`all: true`, which matches every version string without parsing) or set the ecosystem's `failure_mode` to `fail_closed` so unparseable versions are refused (`unverified_unparseable`). Monitor `fail_open` in [alerts](alerts.md#respond-to-a-notification), which fires whenever `pass_through_unparseable` occurs.
 
+### Reserve internal package names
+
+In a dependency confusion attack, someone publishes a package on a public registry using a company's internal package name. When an enforced rule blocks every version of a package name or prefix for the requesting caller, Decant refuses the request before reading anything from the upstream registry or its own metadata cache. That keeps internal names from being sent to public registries.
+
+**How to reserve a name or prefix.** On the **Rules** page, choose the **Ecosystem** (and optionally a **Repository**), set **Package match** to **Name prefix** (or **Exact name**)—for example, `@acme/` for an npm scope or `com.acme.` for Maven—set **Versions** to **All versions**, and set **Action** to **Block** or **Hard block**. A **Policy admin** (a role permitted to manage policy rules) can save a **Block** rule, while only an **Admin** can save a **Hard block** rule; use **Block** for a prefix that may need exceptions, because an `allow` rule cannot override a **Hard block**. Select **Dry-run**, review the impact, and select **Add rule**.
+
+Include the separator at the end of a prefix: a prefix matches every name that starts with it, so `acme` would also match unrelated public packages such as `acme-tools-by-someone-else`. Decant matches names in each ecosystem's normalized form (for example, Go module paths, NuGet package names, and Composer `vendor/package` names are lower-cased, Cargo crate names are lower-cased with `_` turned into `-`, PyPI names collapse runs of `-`, `_`, and `.` to `-` in lower case, while npm, Maven, and RubyGems names stay case-sensitive; see the ecosystem sections below and [Rules](desktop-guide.md#rules)).
+
+To add the same rule through the management API, send `POST /api/v1/rules`:
+
+```json
+{
+  "target": {
+    "ecosystem": "npm",
+    "name": {"kind": "prefix", "value": "@acme/"},
+    "versions": {"all": true}
+  },
+  "scope": {"kind": "everyone"},
+  "action": "block",
+  "reason": "Reserve internal npm scope"
+}
+```
+
+**When it applies.** Decant refuses by name alone only when an enforced rule blocks every version of that name for the caller. It falls back to asking upstream as usual when:
+
+- The repository is in **report-only mode** (which records policy decisions without applying them, so the name is still sent upstream).
+- The rule targets only specific versions or a version range rather than all versions.
+- The rule does not match that caller or has expired.
+- A higher-ranking `allow` rule (including an approved exception) lets at least one exact version through, or targets a version range (even if other rules block that whole range). Either way, Decant does not refuse by name alone and handles the request normally—answering from its cache or contacting upstream—so an exception inside a reserved prefix can still send that package name upstream.
+
+**What package clients receive:** In name-only refusals, clients that print the package and version show `*` in place of the version.
+
+- **Package metadata requests** (npm, PyPI, Maven, NuGet, RubyGems, Cargo, and Composer): HTTP `404` with a JSON error body whose message is `decant: NAME is blocked at every version (rule_block) (request ID ID)` (using `rule_block_hard` for a **Hard block** rule, and inserting `, details at URL` before `(request ID ID)` when `public_url` is set). Decant returns `404` rather than `403` because `uv` and Composer stop checking all other configured package sources after a `403`, whereas on `404` they continue to your internal source. This fallback behavior was tested with `uv`, Composer, NuGet, Maven, and Gradle, each configured with Decant and an internal source.
+- **Direct file downloads:** HTTP `403` in the client's usual refusal format (PyPI answers with a redirect to a refusal page that returns `403`, as it does for every refusal).
+- **Go modules:** HTTP `403` for every module request, because on a `404` the `go` command falls back to the next `GOPROXY` entry or to the module's own host. This includes `.info` and `.mod` files, which normally pass through without a policy check or an audit event; for a module blocked at every version, `.info` and `.mod` are refused and audited too. As a result, a Go build whose module graph mentions a blocked module fails when `go` requests its `.mod` file from Decant, even if the build never uses that module's code. A build is unaffected only if it never requests the blocked module from Decant (for example, when everything it needs is already in the local module cache); caching only the `.mod` file is not enough, because `.info` and `.zip` requests are refused too. Use a version-specific rule if the module graph must still load.
+- **RubyGems legacy gemspecs:** `/quick/Marshal.4.8/<file>.gemspec.rz` receives the same name-only check under the same rule, returning HTTP `404` and writing an audit event when blocked at every version.
+- **Container images and OCI-mode Helm charts:** HTTP `403` with registry error code `DENIED`.
+
+**Audit events and Request lookup.** Each name-only refusal writes one `artifact_refused` audit event with the package name and matching rule, and no version (because Decant did not ask upstream which versions exist); a file already in the cache is refused with its version recorded, as before. It does not write a `metadata_filtered` event listing every version for that name. Opening the request ID in **Request lookup** shows the recorded decision and directs you to **Look up a package version** on **Request lookup** to check a single version or request an exception—or, for a Helm chart (which **Look up a package version** does not support), to a **Policy admin**.
+
+**Limits:**
+
+- **Indexed Helm repositories (`helm_mode: "index"`):** are not covered. Decant reads the whole `index.yaml`, and a chart archive listed in that index is downloaded from upstream before policy is applied (those chart names come from the upstream's own published index).
+- **Exceptions for OCI-mode Helm charts:** a developer cannot request an exception from the request page for an OCI-mode Helm chart blocked at every version, because evaluating the chart's referenced images would require reading the chart upstream. A **Policy admin** can add an `allow` rule directly when the chart is blocked by a **Block** rule (an `allow` rule cannot override a **Hard block**).
+- **Images referenced inside a chart:** Decant resolves an image that a chart names only when it belongs to a configured image repository, and that lookup can go upstream even if a rule blocks the image's name.
+- **Traffic outside Decant:** a rule protects only requests that go through Decant. A client that also has the public registry configured directly still sends internal names there itself.
+- **Lockfile checks and `npm audit`:** evaluate local data only and never send package names upstream.
+
 ### Block direct egress to prevent npm URL and Git dependency bypasses
 
 Decant's npm adapter rewrites only `dist.tarball` (and optionally adds `deprecated` warnings) when rendering package metadata. All dependency fields (`dependencies`, `optionalDependencies`, `devDependencies`, and related fields) pass through unchanged.
@@ -188,7 +236,7 @@ When enforcing policy for Go modules, watch for four Go-specific bypass paths an
 When enforcing policy for Ruby gems, account for four RubyGems and Bundler behaviors:
 
 - **Bundler mirrors cover only the configured source host, and local or alternative sources bypass Decant.** Setting `mirror.https://rubygems.org` (or `BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/`) redirects only `https://rubygems.org` requests to Decant. Dependencies declared with `git:` or `path:` sources, other explicit `source "..."` hosts in a `Gemfile`, `gem install --source` commands pointing elsewhere, and pre-cached gems (such as `vendor/cache` or a local gem cache) bypass Decant with no policy check and no audit event. Block direct outbound internet egress from build hosts and developer environments where policy enforcement is required, allowing gem traffic only through Decant.
-- **Compact Index filtering, legacy Marshal indexes, and `.gem` checksum verification.** Decant filters `/info/<gem>` per version—omitting withheld versions while leaving allowed version lines unchanged, ignoring `Range` headers, and stripping upstream `ETag`, `Digest`, and `Repr-Digest` validators. When a client downloads `/gems/<name>-<version>[-<platform>].gem`, Decant verifies the archive's SHA-256 digest against the `checksum:` field in `/info/<gem>` and refuses tampered archives with HTTP `502` without caching them. By contrast, Decant streams `/versions`, `/names`, and the legacy Marshal index endpoints (`/specs.4.8.gz`, `/latest_specs.4.8.gz`, `/prerelease_specs.4.8.gz`, and `/quick/Marshal.4.8/<file>.gemspec.rz`) as unfiltered pass-through responses; policy is still evaluated when the client requests the `.gem` file itself, which Decant always checks against `/info/<gem>`. In report-only repositories, Decant keeps blocked versions in `/info/<gem>` metadata and serves `.gem` archives that would otherwise be refused while recording the would-be decision in the audit log. Unsupported paths—including the retired `/api/v1/dependencies` endpoint and non-`GET`/`HEAD` requests such as publishing—return HTTP `404`.
+- **Compact Index filtering, legacy Marshal indexes, and `.gem` checksum verification.** Decant filters `/info/<gem>` per version—omitting withheld versions while leaving allowed version lines unchanged, ignoring `Range` headers, and stripping upstream `ETag`, `Digest`, and `Repr-Digest` validators. When a client downloads `/gems/<name>-<version>[-<platform>].gem`, Decant verifies the archive's SHA-256 digest against the `checksum:` field in `/info/<gem>` and refuses tampered archives with HTTP `502` without caching them. By contrast, Decant streams `/versions`, `/names`, and the legacy Marshal index endpoints (`/specs.4.8.gz`, `/latest_specs.4.8.gz`, `/prerelease_specs.4.8.gz`, and `/quick/Marshal.4.8/<file>.gemspec.rz`) as unfiltered pass-through responses—except that `/quick/Marshal.4.8/<file>.gemspec.rz` is refused before contacting upstream when an enforced rule blocks every version of that gem (see [Reserve internal package names](#reserve-internal-package-names)). Otherwise, policy is evaluated when the client requests the `.gem` file itself, which Decant always checks against `/info/<gem>`. In report-only repositories, Decant keeps blocked versions in `/info/<gem>` metadata and serves `.gem` archives that would otherwise be refused while recording the would-be decision in the audit log. Unsupported paths—including the retired `/api/v1/dependencies` endpoint and non-`GET`/`HEAD` requests such as publishing—return HTTP `404`.
 - **Keep pull tokens out of `Gemfile` and use HTTPS on Decant Server.** For repositories where anonymous access is disabled or the client's source address is outside an allowed anonymous range, Decant Server's RubyGems adapter challenges unauthenticated requests with HTTP `401` and `WWW-Authenticate: Basic realm="decant"`. Configure Bundler credentials per host with `bundle config set --local <url> "__token__:$DECANT_TOKEN"` (which writes to `.bundle/config`) or the equivalent `BUNDLE_<HOST>` environment variable, and pass `--clear-sources --source "https://__token__:${DECANT_TOKEN}@<host>/<repo>/"` when invoking `gem install`. Never commit pull tokens into `Gemfile` or `.bundle/config`, and use HTTPS outside loopback testing.
 - **Gem names are case-sensitive.** Unlike PyPI or NuGet, RubyGems names are kept as written (letter case, `-`, and `_` are distinct), so rules must match the exact gem name.
 

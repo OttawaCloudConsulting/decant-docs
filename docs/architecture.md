@@ -34,7 +34,7 @@ Go modules support (`go`) has five current limits:
 Ruby gems support (`rubygems`) has five current limits:
 
 - **No private upstreams needing credentials:** Decant does not send authentication credentials to upstream gem servers.
-- **Compact Index filtering with legacy index pass-through:** Decant filters versions per policy on Compact Index metadata (`/info/<gem>`) and enforces policy with Secure Hash Algorithm 256-bit (SHA-256) verification on `/gems/<file>.gem`. Compact Index `/versions` and `/names` and legacy Marshal index endpoints (`/specs.4.8.gz`, `/latest_specs.4.8.gz`, `/prerelease_specs.4.8.gz`, and `/quick/Marshal.4.8/<file>.gemspec.rz`) are streamed pass-through without metadata filtering, though policy still applies when a client downloads `/gems/<file>.gem`. Unsupported endpoints, including the retired `/api/v1/dependencies` API and gem publishing endpoints, are rejected.
+- **Compact Index filtering with legacy index pass-through:** Decant filters versions per policy on Compact Index metadata (`/info/<gem>`) and enforces policy with Secure Hash Algorithm 256-bit (SHA-256) verification on `/gems/<file>.gem`. Compact Index `/versions` and `/names` and legacy Marshal index endpoints (`/specs.4.8.gz`, `/latest_specs.4.8.gz`, `/prerelease_specs.4.8.gz`, and `/quick/Marshal.4.8/<file>.gemspec.rz`) are streamed pass-through without per-version metadata filtering, except that `/quick/Marshal.4.8/<file>.gemspec.rz` is refused before contacting upstream when an enforced rule blocks every version of that gem (see [Reserve internal package names](hardening.md#reserve-internal-package-names)). Otherwise, policy applies when a client downloads `/gems/<file>.gem`. Unsupported endpoints, including the retired `/api/v1/dependencies` API and gem publishing endpoints, are rejected.
 - **Public `rubygems.org` sources only:** Advisory matching covers public RubyGems packages. Gems sourced from `git:`, `path:`, or other unproxied `source` blocks in a `Gemfile` bypass Decant.
 - **Base-version evaluation for platform gems:** Platform-qualified gems (such as `1.0.0-x86_64-linux`) are evaluated under their base version (`1.0.0`), so a finding or rule on a base version applies to every platform variant of that version.
 - **No `Gemfile.lock` upload format:** **Check a file** does not parse `Gemfile.lock` directly; upload a CycloneDX JSON SBOM containing `pkg:gem` PURLs or check explicit version lists instead.
@@ -60,6 +60,8 @@ PHP packages support (`composer`) is tested with both Composer 2.11+ and Compose
 2. The ecosystem adapter interprets the client request and identifies the package, version or digest.
 3. Decant combines locally available findings with the current rules and exceptions. The decision can differ for two consumers requesting the same cached bytes.
 4. The gateway applies the decision, records the audit event and serves or refuses the request. Report-only mode records what enforcement would have done.
+
+When an enforced rule blocks every version of a package name for that caller, Decant refuses and audits the request by name alone before reading from the upstream registry or its metadata cache, except in indexed Helm repositories (see [Reserve internal package names](hardening.md#reserve-internal-package-names)).
 
 A cache hit saves an upstream transfer. It does not exempt a request from policy checks.
 
